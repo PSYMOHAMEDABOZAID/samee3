@@ -4485,10 +4485,29 @@ export default function MushafPage() {
 
         const nextUrl = `${server.replace(/\/$/, '')}/${String(nextSurah).padStart(3, '0')}.mp3`
         const playNextCached = async () => {
-          const [cachedSource, locations] = await Promise.all([
-            getCachedAudioSource(nextUrl), loadReadingMap(audio.__samee3Riwaya || 'hafs'),
+          let targetSurah = nextSurah
+          let targetUrl = nextUrl
+          const [firstSource, locations] = await Promise.all([
+            getCachedAudioSource(targetUrl), loadReadingMap(audio.__samee3Riwaya || 'hafs'),
           ])
-          nextPage = readingReference(locations, nextSurah, 1)?.page || nextPage
+          let cachedSource = firstSource
+          // Offline and the next surah is not downloaded: continue with the
+          // next downloaded surah instead of stopping the whole session.
+          if (!cachedSource && isBrowserOffline()) {
+            let probe = nextSurah
+            for (let step = 0; step < 114; step++) {
+              probe = nextContinuousSurah(probe, preferredIds)
+              const probeUrl = `${server.replace(/\/$/, '')}/${String(probe).padStart(3, '0')}.mp3`
+              const found = await getCachedAudioSource(probeUrl)
+              if (found) {
+                cachedSource = found
+                targetSurah = probe
+                targetUrl = probeUrl
+                break
+              }
+            }
+          }
+          nextPage = readingReference(locations, targetSurah, 1)?.page || nextPage
           if (!audio.__samee3Continue || endSerial !== Number(audio.__samee3Serial || 0)) {
             if (cachedSource?.objectUrl) URL.revokeObjectURL(cachedSource.objectUrl)
             return
@@ -4506,14 +4525,14 @@ export default function MushafPage() {
             return
           }
 
-          audio.__samee3NetworkUrl = nextUrl
-          audio.__samee3Surah = nextSurah
+          audio.__samee3NetworkUrl = targetUrl
+          audio.__samee3Surah = targetSurah
           audio.__samee3Page = nextPage
           audio.__samee3CurrentAyah = 1
           audio.__samee3Server = server.replace(/\/$/, '')
           audio.__samee3Timings = []
 
-          const sourceUrl = cachedSource?.src || nextUrl
+          const sourceUrl = cachedSource?.src || targetUrl
           audio.__samee3ObjectUrl = cachedSource?.objectUrl || undefined
           audio.src = sourceUrl
           audio.preload = 'auto'
@@ -4521,11 +4540,11 @@ export default function MushafPage() {
           persistAudioSnapshotFromElement(audio, true, nextPage)
 
           const timingReadId = Number(audio.__samee3MoshafId || 0)
-          const cachedTimings = readCachedAyahTimings(nextSurah, timingReadId)
+          const cachedTimings = readCachedAyahTimings(targetSurah, timingReadId)
           audio.__samee3Timings = cachedTimings
-          const stillCurrent = () => audio.__samee3Continue && endSerial === Number(audio.__samee3Serial || 0) && audio.__samee3Surah === nextSurah && Number(audio.__samee3MoshafId || 0) === timingReadId
+          const stillCurrent = () => audio.__samee3Continue && endSerial === Number(audio.__samee3Serial || 0) && audio.__samee3Surah === targetSurah && Number(audio.__samee3MoshafId || 0) === timingReadId
           if (!stillCurrent()) return
-          if (!cachedSource) void cacheAudioForOffline(nextUrl)
+          if (!cachedSource) void cacheAudioForOffline(targetUrl)
           void audio.play().catch(() => {
             if (!stillCurrent()) return
             // One retry before giving up, so a single transient failure does not
@@ -4539,7 +4558,7 @@ export default function MushafPage() {
               })
             }, 800)
           })
-          void loadAyahTimings(nextSurah, timingReadId).then((timings) => {
+          void loadAyahTimings(targetSurah, timingReadId).then((timings) => {
             if (!stillCurrent()) return
             audio.__samee3Timings = timings
           })
