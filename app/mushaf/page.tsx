@@ -4434,7 +4434,18 @@ export default function MushafPage() {
         const nextSurah = nextContinuousSurah(finishedSurah, preferredIds)
         let nextPage = SURAH_LIST.find((item) => item.id === nextSurah)?.page || 1
 
-        if (runtime) {
+        // Hidden page (screen off / app in background): the runtime path pauses
+        // the audio and awaits network before play(), and iOS can suspend the
+        // page in that gap. Use the direct same-turn src swap below instead.
+        const hiddenServer =
+          audio.__samee3Server ||
+          extractServerFromNetworkUrl(audio.__samee3NetworkUrl || audio.src || '')
+        const useDirectPath =
+          typeof document !== 'undefined' &&
+          document.visibilityState === 'hidden' &&
+          Boolean(hiddenServer)
+
+        if (runtime && !useDirectPath) {
           if (!audio.__samee3Continue) return
           // SAMEE3_STABILITY_20261107: load the next surah before routing.
           void runtime
@@ -4517,8 +4528,16 @@ export default function MushafPage() {
           if (!cachedSource) void cacheAudioForOffline(nextUrl)
           void audio.play().catch(() => {
             if (!stillCurrent()) return
-            audio.__samee3Continue = false
-            getRuntime()?.triggerToast('تعذر تشغيل السورة التالية. اضغط تشغيل للمحاولة مجددًا.')
+            // One retry before giving up, so a single transient failure does not
+            // end continuous playback.
+            window.setTimeout(() => {
+              if (!stillCurrent()) return
+              void audio.play().catch(() => {
+                if (!stillCurrent()) return
+                audio.__samee3Continue = false
+                getRuntime()?.triggerToast('تعذر تشغيل السورة التالية. اضغط تشغيل للمحاولة مجددًا.')
+              })
+            }, 800)
           })
           void loadAyahTimings(nextSurah, timingReadId).then((timings) => {
             if (!stillCurrent()) return
