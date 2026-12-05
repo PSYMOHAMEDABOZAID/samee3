@@ -64,7 +64,7 @@ export default function PrivacyPage() {
       <p>إذا غيّرنا هذه السياسة سننشر النسخة الجديدة هنا مع تاريخ التحديث.</p>
 
       <h2>التواصل</h2>
-      <p>للأسئلة عن الخصوصية، راسلنا من صفحة <a href="/messages">الرسائل</a> داخل التطبيق.</p>
+      <p>للأسئلة عن الخصوصية، راسلنا على <a href="mailto:Abo3bdalr7man5080@gmail.com">Abo3bdalr7man5080@gmail.com</a> أو من صفحة <a href="/messages">الرسائل</a> داخل التطبيق.</p>
     </main>
   )
 }
