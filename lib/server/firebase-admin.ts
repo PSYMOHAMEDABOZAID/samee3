@@ -22,3 +22,4 @@ export async function requireServerAdmin(request: Request) {
   if (profile.data()?.role !== 'admin' || profile.data()?.status === 'disabled') throw new Error('UNAUTHORIZED')
   return token.uid
 }
+export const serverAuth = () => getAuth(serverApp())

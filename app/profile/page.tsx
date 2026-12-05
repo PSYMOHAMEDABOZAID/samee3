@@ -12,6 +12,7 @@ import {
 import { signOut } from 'firebase/auth'
 import { doc, serverTimestamp, updateDoc } from 'firebase/firestore'
 import { useAuth } from '@/context/AuthContext'
+import DeleteAccountSection from '@/components/DeleteAccountSection'
 import { auth, db } from '@/lib/firebase'
 import { bookmarkIdentity } from '@/lib/quran/ayah-identity'
 
@@ -996,6 +997,8 @@ export default function ProfilePage() {
             </p>
           )}
         </div>
+
+        <DeleteAccountSection />
 
         <p className="pb-3 text-center text-xs leading-6 text-slate-500">
           <Target
