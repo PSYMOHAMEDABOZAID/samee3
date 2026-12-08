@@ -2003,7 +2003,7 @@ export default function VisualAyahsPage() {
       const context =
         audioContext.current
 
-      await context.resume()
+      await Promise.race([context.resume(), new Promise<void>(r => setTimeout(r, 1500))])
 
       if (reader === 'alafasy-collected') {
         const clip = await loadCollectedVisualClip(
@@ -2207,7 +2207,7 @@ export default function VisualAyahsPage() {
       const context =
         audioContext.current
 
-      await context.resume()
+      await Promise.race([context.resume(), new Promise<void>(r => setTimeout(r, 1500))])
 
       const player =
         playback.current
@@ -3203,7 +3203,7 @@ export default function VisualAyahsPage() {
                       {favorites.includes(item.id) ? '★' : '☆'}
                     </button>
                     <SceneCard
-                      label={/^[\d\s]*(video|\d)|fps|medium/i.test(item.name) ? 'خلفية ' + (index + 1) : undefined}
+                      label={!/[\u0600-\u06FF]/.test(item.name) ? 'خلفية ' + (index + 1) : undefined}
                       item={item}
                       selected={
                         scene.id === item.id
