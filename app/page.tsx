@@ -561,6 +561,13 @@ export default function HomePage() {
             <DarkModeCard />
 
             <QuickServiceCard
+              href="/ramadan"
+              icon={Compass}
+              title="رمضان"
+              description="خطة ختمة جزء كل يوم"
+            />
+
+            <QuickServiceCard
               href="/report"
               icon={Compass}
               title="تقريري الأسبوعي"
