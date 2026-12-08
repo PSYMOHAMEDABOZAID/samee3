@@ -2329,6 +2329,14 @@ export default function VisualAyahsPage() {
       working ||
       exportBusy.current
     ) {
+      if (!working && !exportBusy.current) {
+        if (!prep) {
+          setError('جهّز التلاوة أولًا من الخطوة ٢ (تجهيز التلاوة والمعاينة).')
+        } else {
+          setError('الخلفية لسه ما اتحمّلتش. اضغط «إعادة تحميل الخلفية» أو اختر خلفية تانية ثم حاول.')
+          setSceneRefresh((value) => value + 1)
+        }
+      }
       return
     }
 
@@ -4359,21 +4367,13 @@ export default function VisualAyahsPage() {
                       primary +
                       ' w-full'
                     }
-                    disabled={
-                      backgroundPhase ===
-                        'loading' ||
-                      backgroundPhase ===
-                        'error'
-                    }
                     onClick={() =>
                       void startExport()
                     }
                   >
                     <Film size={18} />
 
-                    {backgroundPhase === 'loading'
-                      ? 'جارٍ تحميل الخلفية…'
-                      : 'إنشاء الفيديو بالتلاوة'}
+                    إنشاء الفيديو بالتلاوة
                   </button>
                 )}
 
