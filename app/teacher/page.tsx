@@ -89,6 +89,7 @@ export default function TeacherPage() {
         <p className={box + ' mt-4 text-sm text-[#a33]'}>رابط المهمة غير صالح. اطلب من المعلّم رابطًا جديدًا.</p>
       ) : task ? (
         <section className={box + ' mt-4 text-center'}>
+          <p className="mb-2 text-xs leading-6 text-[#7a878b]">دي مهمة حفظ أو مراجعة بعتها لك معلّمك. افتح المصحف عند أول صفحة، وبعد ما تخلص اضغط «خلصت المهمة».</p>
           <div className="text-sm text-[#5b6b70]">مهمتك من المعلّم{task.n ? ` (${task.n})` : ''}</div>
           <div className="mt-2 text-3xl font-bold text-[#234956]">من صفحة {ar(task.a)} إلى {ar(task.b)}</div>
           <div className="mt-1 text-sm text-[#5b6b70]">{ar(task.b - task.a + 1)} صفحات{task.d ? ` · الموعد: ${task.d}` : ''}</div>
@@ -103,7 +104,9 @@ export default function TeacherPage() {
         </section>
       ) : (
         <>
-          <p className="mt-1 text-sm text-[#5b6b70]">حدّد المطلوب من الطالب واحصل على رابط يفتحه بدون أي حساب.</p>
+          <div className="mt-2 rounded-2xl bg-[#f6f1e6] p-3 text-sm leading-7 text-[#234956]">
+            <b>إيه ده؟</b> لو بتحفّظ حد أو بتتابع طالب: حدّد المطلوب منه (من صفحة لصفحة، وموعد وملاحظة لو حبيت) واحصل على رابط ابعته له. الطالب يفتح الرابط من غير أي حساب، يشوف المطلوب، ويضغط «خلصت المهمة» لما يخلص.
+          </div>
           <section className={box + ' mt-4 space-y-3'}>
             <label className="block text-sm font-bold text-[#234956]">اسم الطالب (اختياري)
               <input className={input} value={name} onChange={(e) => setName(e.target.value)} maxLength={60} />
