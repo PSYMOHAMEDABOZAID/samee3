@@ -2406,7 +2406,7 @@ export default function VisualAyahsPage() {
             signal:
               controller.signal,
           }),
-          context.resume(),
+          Promise.race([context.resume(), new Promise<void>(r => setTimeout(r, 1500))]),
         ])
 
       if (!started) {
