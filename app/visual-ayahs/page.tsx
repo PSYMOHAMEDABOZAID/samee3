@@ -4478,7 +4478,9 @@ export default function VisualAyahsPage() {
               <b>المعاينة الحية</b>
 
               <span className="truncate text-xs text-[#758473]">
-                {scene.name}
+                {/[\u0600-\u06FF]/.test(scene.name)
+                  ? scene.name
+                  : 'خلفية ' + (Math.max(0, shownScenes.findIndex((x) => x.id === scene.id)) + 1)}
               </span>
             </div>
 
