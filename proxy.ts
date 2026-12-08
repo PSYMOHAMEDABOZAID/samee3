@@ -5,7 +5,7 @@ import { NextResponse, type NextRequest } from 'next/server'
  * Set to true to restore the existing /audio page and its API endpoints.
  * The main Mushaf and Adhkar paths are intentionally excluded.
  */
-const AUDIO_LIBRARY_ENABLED = false
+const AUDIO_LIBRARY_ENABLED = true
 
 const AUDIO_LIBRARY_API_PATHS = [
   '/api/audio-library',
@@ -46,6 +46,16 @@ export function proxy(request: NextRequest) {
           },
         },
       )
+    }
+  }
+
+  // Library audio is served by the free Cloudflare Worker, never streamed through Vercel.
+  if (AUDIO_LIBRARY_ENABLED && request.method !== 'OPTIONS' && pathname === '/api/audio-proxy') {
+    const source = request.nextUrl.searchParams.get('url')
+    if (source) {
+      const mediaHost = process.env.SAMEE3_MEDIA_HOST || 'https://samee3-media-range.abo3bdalr7man5080.workers.dev'
+      const download = request.nextUrl.searchParams.get('download') === '1' ? '&download=1' : ''
+      return NextResponse.redirect(`${mediaHost}/audio-proxy?u=${encodeURIComponent(source)}${download}`, 307)
     }
   }
 
