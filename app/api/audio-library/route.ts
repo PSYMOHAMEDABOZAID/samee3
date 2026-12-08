@@ -363,7 +363,7 @@ async function loadIslamHouseSunnahExtras(): Promise<LibraryItem[]> {
   return unique(items)
 }
 
-export async function GET(request: Request) {
+async function handleGet(request: Request) {
   const { searchParams } = new URL(request.url)
   const section = searchParams.get('section') as Section | null
 
@@ -462,4 +462,12 @@ export async function GET(request: Request) {
       { status: 502 },
     )
   }
+}
+
+// Cached at the edge so repeated visits do not invoke the function (and survive a slow source).
+export async function GET(request: Request) {
+  const res = await handleGet(request)
+  if (res.status === 200) res.headers.set('Cache-Control', 'public, s-maxage=3600, stale-while-revalidate=86400')
+  else res.headers.set('Cache-Control', 'no-store')
+  return res
 }

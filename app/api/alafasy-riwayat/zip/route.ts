@@ -60,6 +60,10 @@ async function getAudio(origin: string, editionId: string, surah: number): Promi
 
 /** GET /api/alafasy-riwayat/zip?edition=way-... */
 export async function GET(request: NextRequest): Promise<Response> {
+  // Whole-mushaf ZIPs (about 1GB) would stream through Vercel and use its free bandwidth. Disabled so the site stays up.
+  if (process.env.ALAFASY_ZIP_ENABLED !== 'true') {
+    return jsonError('تحميل المصحف كاملًا في ملف واحد متوقف مؤقتًا للحفاظ على الموقع. حمّل السور واحدة واحدة.', 503)
+  }
   const editionId = request.nextUrl.searchParams.get('edition') || ''
   if (!/^(?:way-[a-z0-9-]+|mp3-\d{1,12})$/.test(editionId)) {
     return jsonError('اختر مصحفًا صحيحًا لتنزيله.', 400)

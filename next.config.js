@@ -36,6 +36,8 @@ module.exports = (phase) => {
       // Heavy media is served from the free Cloudflare media host (supports Range requests).
       const mediaHost = process.env.SAMEE3_MEDIA_HOST || 'https://samee3-media-range.abo3bdalr7man5080.workers.dev'
       return [
+        // Library audio never streams through Vercel: the Worker proxies it (allowlisted hosts only).
+        { source: '/api/audio-proxy', has: [{ type: 'query', key: 'url', value: '(?<u>.+)' }], destination: mediaHost + '/audio-proxy?u=:u', permanent: false },
         { source: '/audio/adhkar/:path*', destination: mediaHost + '/audio/adhkar/:path*', permanent: false },
         { source: '/visual-backgrounds/:path*', destination: mediaHost + '/visual-backgrounds/:path*', permanent: false },
       ]

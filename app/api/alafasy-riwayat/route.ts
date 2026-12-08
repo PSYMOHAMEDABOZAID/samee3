@@ -236,6 +236,12 @@ export async function GET(request: NextRequest): Promise<Response> {
     audioUrl: path, sourceUrl: edition.sourceUrl, directUrl: source,
   }, { headers: { 'Cache-Control': 'no-store' } })
 
+  // Stream through the free media Worker instead of Vercel, so audio costs no Vercel bandwidth.
+  if (!params.get('inline')) {
+    const mediaHost = process.env.SAMEE3_MEDIA_HOST || 'https://samee3-media-range.abo3bdalr7man5080.workers.dev'
+    const target = `${mediaHost}/audio-proxy?u=${encodeURIComponent(source)}${params.get('download') === '1' ? '&download=1' : ''}`
+    return NextResponse.redirect(target, 307)
+  }
   const range = request.headers.get('range')
   if (range && !/^bytes=\d*-\d*$/.test(range)) return errorResponse('مدى الملف غير صحيح.', 416)
   try {
