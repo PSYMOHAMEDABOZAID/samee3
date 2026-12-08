@@ -558,6 +558,13 @@ export default function HomePage() {
             />
 
             <QuickServiceCard
+              href="/teacher"
+              icon={Compass}
+              title="وضع المعلّم"
+              description="أرسل مهمة حفظ برابط"
+            />
+
+            <QuickServiceCard
               href="/tasbih"
               icon={Compass}
               title="المسبحة"
