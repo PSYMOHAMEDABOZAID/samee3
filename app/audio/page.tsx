@@ -2393,13 +2393,12 @@ export default function AudioPage() {
         )}
 
         <section className="mt-6">
-          <div className="grid gap-2 rounded-3xl border border-mushaf-border/35 bg-white p-2 shadow-sm sm:grid-cols-2 lg:grid-cols-5">
+          <div className="grid gap-2 rounded-3xl border border-mushaf-border/35 bg-white p-2 shadow-sm sm:grid-cols-2 lg:grid-cols-4">
             {([
               ['quran', 'القرآن الكريم'],
               ['alafasy', 'روايات العفاسي'],
               ['ruqyah', 'الرُّقية الشرعية'],
               ['khutbah', 'الخطب والدروس'],
-              ['sunnah', 'كتب السنة'],
             ] as Array<[TabKey, string]>).map(([tab, label]) => {
               const active = activeTab === tab
 
