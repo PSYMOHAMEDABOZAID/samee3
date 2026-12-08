@@ -551,6 +551,13 @@ export default function HomePage() {
             />
 
             <QuickServiceCard
+              href="/tracker"
+              icon={Compass}
+              title="متتبع العبادات"
+              description="الصلاة والأذكار"
+            />
+
+            <QuickServiceCard
               href="/prayer"
               icon={Compass}
               title="مواقيت الصلاة"
