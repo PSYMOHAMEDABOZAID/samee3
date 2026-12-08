@@ -46,6 +46,7 @@ import {
   X,
 } from 'lucide-react'
 import AyahStudyTools from '@/components/mushaf/AyahStudyTools'
+import { markPageRead } from '@/lib/reading-log'
 import TajweedAyah from '@/components/mushaf/TajweedAyah'
 import AsbabNuzul from '@/components/mushaf/AsbabNuzul'
 import ShareCardDesigner from '@/components/ShareCardDesigner'
@@ -3544,6 +3545,11 @@ export default function MushafPage() {
   }, [reciters, requestedMoshafId, selectedReciterId, hasRequestedReciter, reciterApiId])
 
   useEffect(() => { setSelectedReciterId(reciterApiId) }, [reciterApiId])
+  // سجل القراءة المحلي لصفحة الورد (بدون أي تأثير على الشاشة)
+  useEffect(() => {
+    const timer = window.setTimeout(() => markPageRead(pageNumber), 8000)
+    return () => window.clearTimeout(timer)
+  }, [pageNumber])
 
   const updateRouteAudioSelection = useCallback(async (nextRiwaya: Riwaya, nextReciter?: LocalReciter | null, nextSurah?: number) => {
     const selection = ++routeSelectionRef.current

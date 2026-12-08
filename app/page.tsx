@@ -551,6 +551,13 @@ export default function HomePage() {
             />
 
             <QuickServiceCard
+              href="/wird"
+              icon={Compass}
+              title="وردي اليومي"
+              description="ختمتي وأيامي المتتالية"
+            />
+
+            <QuickServiceCard
               href="/tasbih"
               icon={Compass}
               title="المسبحة"
