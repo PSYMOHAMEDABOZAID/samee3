@@ -50,7 +50,7 @@ export function sceneFromFile(
     tint: '#295e69',
     fileName: filename,
     videoURL: repository
-      ? '/visual-backgrounds/' + encodeURIComponent(filename)
+      ? 'https://samee3-media-range.abo3bdalr7man5080.workers.dev/visual-backgrounds/' + encodeURIComponent(filename)
       : undefined,
   }
 }

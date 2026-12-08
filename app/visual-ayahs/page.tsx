@@ -4496,6 +4496,7 @@ export default function VisualAyahsPage() {
             >
               <video
                 ref={videoRef}
+                crossOrigin="anonymous"
                 muted
                 playsInline
                 preload="auto"
@@ -4511,6 +4512,7 @@ export default function VisualAyahsPage() {
 
               <video
                 ref={loopVideoRef}
+                crossOrigin="anonymous"
                 muted
                 playsInline
                 preload="auto"
