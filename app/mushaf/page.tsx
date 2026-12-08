@@ -46,6 +46,7 @@ import {
   X,
 } from 'lucide-react'
 import AyahStudyTools from '@/components/mushaf/AyahStudyTools'
+import AsbabNuzul from '@/components/mushaf/AsbabNuzul'
 import ShareCardDesigner from '@/components/ShareCardDesigner'
 import { activeAyahAt as getActiveAyahFromTimings, seekAudioBeforePlay } from '@/lib/quran/playback'
 import type { CardContent } from '@/lib/share-card'
@@ -5828,9 +5829,20 @@ export default function MushafPage() {
                   <footer>التفسير من المصدر المختار</footer>
                 </article>
               ) : !tafsirPickerOpen ? (
-                <p className="samee3-tafsir-empty">اختر كتاب التفسير لقراءة معاني الآية داخل المصحف.</p>
+                <div className="samee3-tafsir-empty">
+                  <button
+                    type="button"
+                    onClick={() => void chooseTafsirBook(tafsirBooks.find((b) => b.id === 2012) || { id: 2012, name: 'التفسير الميسر', short_name: 'الميسر', author: '' })}
+                    style={{ display: 'block', width: '100%', borderRadius: 14, background: '#234956', color: '#fff', padding: '11px 14px', fontWeight: 700, fontSize: 14 }}
+                  >التفسير الميسر بضغطة</button>
+                  <p style={{ marginTop: 8 }}>أو اختر كتابًا آخر من «اختر كتاب التفسير».</p>
+                </div>
               ) : null}
             </div>
+            <AsbabNuzul
+              surah={selectedAyah.surah?.number || 0}
+              ayahs={selectedAyah.hafsNumbers?.length ? selectedAyah.hafsNumbers : [selectedAyah.numberInSurah]}
+            />
             <AyahStudyTools
               key={`${selectedAyah.surah?.number || 0}_${selectedAyah.numberInSurah}`}
               surah={selectedAyah.surah?.number || 0}
