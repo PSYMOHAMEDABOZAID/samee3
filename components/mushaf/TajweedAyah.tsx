@@ -6,7 +6,7 @@ import { Palette } from 'lucide-react'
 import { loadTajweedSurah, renderTajweed } from '@/lib/quran/tajweed'
 
 /** تلوين التجويد للآية المحددة. حفص فقط؛ باقي الروايات لها رسالة صريحة بدل ألوان غير دقيقة. */
-export default function TajweedAyah({ surah, ayah, riwaya }: { surah: number; ayah: number; riwaya: string }) {
+export default function TajweedAyah({ surah, ayah, riwaya, page }: { surah: number; ayah: number; riwaya: string; page?: number }) {
   const [html, setHtml] = useState('')
   const [open, setOpen] = useState(false)
 
@@ -40,7 +40,7 @@ export default function TajweedAyah({ surah, ayah, riwaya }: { surah: number; ay
       {open ? (
         <div>
           <p dir="rtl" style={{ fontFamily: '"Amiri Quran", serif', fontSize: 26, lineHeight: 2.3, marginTop: 10, color: '#1b2b30' }}>{renderTajweed(html)}</p>
-          <Link href={`/tajweed?surah=${surah}`} style={{ fontSize: 12.5, color: '#234956', textDecoration: 'underline' }}>اقرأ السورة كلها بالتجويد الملوّن وشوف دليل الألوان</Link>
+          <Link href={`/tajweed?page=${page || 1}`} style={{ fontSize: 12.5, color: '#234956', textDecoration: 'underline' }}>افتح الصفحة كاملة بألوان التجويد</Link>
         </div>
       ) : null}
     </div>

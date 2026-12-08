@@ -7,6 +7,8 @@ export const TAJWEED_RULES: Record<string, { label: string; color: string }> = {
   laam_shamsiyah: { label: 'لام شمسية', color: '#8a8f98' },
   madda_normal: { label: 'مد طبيعي', color: '#c2680a' },
   madda_permissible: { label: 'مد جائز (٢ أو ٤ أو ٦)', color: '#e08a00' },
+  madda_obligatory_mottasel: { label: 'مد واجب متصل', color: '#d32f2f' },
+  madda_obligatory_monfasel: { label: 'مد جائز منفصل', color: '#e0572b' },
   madda_obligatory: { label: 'مد واجب متصل / منفصل', color: '#d32f2f' },
   madda_necessary: { label: 'مد لازم (٦ حركات)', color: '#8e1b1b' },
   qalaqah: { label: 'قلقلة', color: '#1d5fd1' },
@@ -58,6 +60,45 @@ export async function loadTajweedSurah(surah: number): Promise<Record<string, st
     if (!res.ok) return null
     const data = (await res.json()) as Record<string, string>
     cache.set(surah, data)
+    return data
+  } catch {
+    return null
+  }
+}
+
+/** يحوّل كلمة بصيغة <rule class=..> (قد تكون متداخلة) إلى عناصر React بدون HTML خام. */
+export function renderRuleWord(word: string): ReactNode[] {
+  type Frame = { color?: string; label?: string; kids: ReactNode[] }
+  const root: Frame = { kids: [] }
+  const stack: Frame[] = [root]
+  let key = 0
+  for (const m of word.matchAll(/<rule class=([\w-]+)>|<\/rule>|([^<]+)/g)) {
+    if (m[1]) {
+      const rule = TAJWEED_RULES[m[1]]
+      stack.push({ color: rule?.color, label: rule?.label, kids: [] })
+    } else if (m[2]) {
+      stack[stack.length - 1].kids.push(m[2])
+    } else if (stack.length > 1) {
+      const f = stack.pop() as Frame
+      stack[stack.length - 1].kids.push(<span key={key++} style={f.color ? { color: f.color } : undefined}>{f.kids}</span>)
+    }
+  }
+  while (stack.length > 1) {
+    const f = stack.pop() as Frame
+    stack[stack.length - 1].kids.push(<span key={key++} style={f.color ? { color: f.color } : undefined}>{f.kids}</span>)
+  }
+  return root.kids
+}
+
+const pageCache = new Map<number, TajweedPage>()
+export type TajweedPage = { p: number; l: Record<string, string[]>; s: [number, number][] }
+export async function loadTajweedPage(page: number): Promise<TajweedPage | null> {
+  if (pageCache.has(page)) return pageCache.get(page) || null
+  try {
+    const res = await fetch(`/data/tajweed-pages/${String(page).padStart(3, '0')}.json`)
+    if (!res.ok) return null
+    const data = (await res.json()) as TajweedPage
+    pageCache.set(page, data)
     return data
   } catch {
     return null

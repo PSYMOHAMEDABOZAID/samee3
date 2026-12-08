@@ -5850,6 +5850,7 @@ export default function MushafPage() {
               surah={selectedAyah.surah?.number || 0}
               ayah={selectedAyah.hafsNumbers?.[0] || selectedAyah.numberInSurah}
               riwaya={riwaya}
+              page={selectedAyah.page}
             />
             <AsbabNuzul
               surah={selectedAyah.surah?.number || 0}
