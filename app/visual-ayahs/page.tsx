@@ -1067,15 +1067,24 @@ export default function VisualAyahsPage() {
       .then((data) => {
         if (controller.signal.aborted) return
 
-        setRepository(
-          (data.files || []).map(
-            (item) =>
-              sceneFromFile(
-                item.filename,
-                'repository'
-              )
-          )
+        const loaded = (data.files || []).map(
+          (item) =>
+            sceneFromFile(
+              item.filename,
+              'repository'
+            )
         )
+
+        setRepository(loaded)
+
+        // Prefer a real background over the external demo clip (saves bandwidth).
+        if (loaded.length) {
+          setScene((current) =>
+            current.id === 'flowers-demo'
+              ? loaded[0]
+              : current
+          )
+        }
 
         setGalleryWarning(
           data.warning || ''
@@ -4441,6 +4450,23 @@ export default function VisualAyahsPage() {
                         مشاركة
                       </button>
                     </div>
+
+                    {to < verses.length && (
+                      <button
+                        type="button"
+                        className={secondary + ' w-full'}
+                        onClick={() => {
+                          const size = to - from
+                          const start = to + 1
+                          const end = Math.min(verses.length, start + size)
+                          setRange(start, end)
+                          setTab(2)
+                          window.scrollTo({ top: 0, behavior: 'smooth' })
+                        }}
+                      >
+                        الآية التالية ←
+                      </button>
+                    )}
                   </div>
                 )}
               </div>
