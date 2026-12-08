@@ -544,6 +544,13 @@ export default function HomePage() {
             />
 
             <QuickServiceCard
+              href="/quiz"
+              icon={List}
+              title="أكمل الآية"
+              description="اختبر حفظك"
+            />
+
+            <QuickServiceCard
               href="/prayer"
               icon={Compass}
               title="مواقيت الصلاة"
