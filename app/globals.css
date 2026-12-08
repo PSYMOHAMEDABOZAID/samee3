@@ -575,3 +575,8 @@ html.samee3-tv body { cursor: auto; }
 @media (prefers-reduced-motion: reduce) {
   html.samee3-tv * { scroll-behavior: auto !important; }
 }
+
+/* Optional dark mode: only when the user turns it on (see DarkModeCard). */
+html.samee3-dark { filter: invert(1) hue-rotate(180deg); background: #fff; }
+html.samee3-dark video,
+html.samee3-dark canvas { filter: invert(1) hue-rotate(180deg); }

@@ -21,6 +21,7 @@ import {
 } from 'lucide-react'
 import { useAuth } from '@/context/AuthContext'
 import AppDownloadsCard from '@/components/AppDownloadsCard'
+import DarkModeCard from '@/components/DarkModeCard'
 import { APP_BUILD_ID } from '@/lib/app-version'
 import { db } from '@/lib/firebase'
 import { doc, getDoc, getDocFromCache } from 'firebase/firestore'
@@ -556,6 +557,8 @@ export default function HomePage() {
               title="وردي اليومي"
               description="ختمتي وأيامي المتتالية"
             />
+
+            <DarkModeCard />
 
             <QuickServiceCard
               href="/report"

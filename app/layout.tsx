@@ -57,7 +57,7 @@ const legacyBrowserDetector = `(function(){
 
 export default function RootLayout({ children }: Readonly<{ children: ReactNode }>) {
   return <html lang="ar" dir="rtl">
-    <head><script dangerouslySetInnerHTML={{ __html: legacyBrowserDetector }} /></head>
+    <head><script dangerouslySetInnerHTML={{ __html: legacyBrowserDetector }} /><script dangerouslySetInnerHTML={{ __html: "try{if(localStorage.getItem('samee3_dark_v1')==='1')document.documentElement.classList.add('samee3-dark')}catch(e){}" }} /></head>
     <body className="min-h-screen antialiased">
       <noscript>
         <div style={{ padding: '16px', textAlign: 'center', background: '#194f43', color: '#fff' }}>
