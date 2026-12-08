@@ -92,7 +92,7 @@ export default function QuizPage() {
   function restart() { setScore(0); setAsked(0); setStreak(0); void next() }
 
   return (
-    <main dir="rtl" className="min-h-screen bg-mushaf-paper px-4 py-6">
+    <main dir="rtl" className="min-h-screen bg-mushaf-paper px-4 pb-32 pt-6">
       <div className="mx-auto max-w-2xl">
         <div className="flex items-center justify-between">
           <Link href="/" className="inline-flex items-center gap-2 text-sm font-bold text-mushaf-teal"><ArrowRight size={18} aria-hidden="true" />الرئيسية</Link>
