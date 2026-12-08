@@ -558,6 +558,13 @@ export default function HomePage() {
             />
 
             <QuickServiceCard
+              href="/report"
+              icon={Compass}
+              title="تقريري الأسبوعي"
+              description="قراءتي آخر ٧ أيام"
+            />
+
+            <QuickServiceCard
               href="/badges"
               icon={Compass}
               title="إنجازاتي"
