@@ -46,6 +46,7 @@ import {
   X,
 } from 'lucide-react'
 import AyahStudyTools from '@/components/mushaf/AyahStudyTools'
+import TajweedAyah from '@/components/mushaf/TajweedAyah'
 import AsbabNuzul from '@/components/mushaf/AsbabNuzul'
 import ShareCardDesigner from '@/components/ShareCardDesigner'
 import { activeAyahAt as getActiveAyahFromTimings, seekAudioBeforePlay } from '@/lib/quran/playback'
@@ -5839,6 +5840,11 @@ export default function MushafPage() {
                 </div>
               ) : null}
             </div>
+            <TajweedAyah
+              surah={selectedAyah.surah?.number || 0}
+              ayah={selectedAyah.hafsNumbers?.[0] || selectedAyah.numberInSurah}
+              riwaya={riwaya}
+            />
             <AsbabNuzul
               surah={selectedAyah.surah?.number || 0}
               ayahs={selectedAyah.hafsNumbers?.length ? selectedAyah.hafsNumbers : [selectedAyah.numberInSurah]}
