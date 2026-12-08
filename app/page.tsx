@@ -558,6 +558,13 @@ export default function HomePage() {
             />
 
             <QuickServiceCard
+              href="/badges"
+              icon={Compass}
+              title="إنجازاتي"
+              description="شارات القراءة والاستمرار"
+            />
+
+            <QuickServiceCard
               href="/teacher"
               icon={Compass}
               title="وضع المعلّم"
