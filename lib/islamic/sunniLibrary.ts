@@ -133,13 +133,13 @@ export const SUNNI_LIBRARY_BOOKS: SunniLibraryBook[] = [
     description:
       'متن مختصر في أصول عقيدة أهل السنة والجماعة في الأسماء والصفات وغيرها.',
     readingUrl:
-      'https://usul.ai/ar/t/sharh-al-aqida-al-wasitiyya-1',
+      'https://usul.ai/ar/t/sharh-al-aqida-al-wasitiyya',
     readingLabel: 'قراءة الشرح',
     sharhTitle: 'شرح العقيدة الواسطية',
-    sharhAuthor: 'محمد بن صالح العثيمين',
+    sharhAuthor: 'خالد المصلح',
     sharhUrl:
-      'https://usul.ai/ar/t/sharh-al-aqida-al-wasitiyya-1',
-    sharhLabel: 'شرح ابن عثيمين',
+      'https://usul.ai/ar/t/sharh-al-aqida-al-wasitiyya',
+    sharhLabel: 'شرح خالد المصلح',
   },
 
   {
@@ -227,12 +227,12 @@ export const SUNNI_LIBRARY_BOOKS: SunniLibraryBook[] = [
     description:
       'متن فقهي حنبلي مشهور، وتوجد له شروح كاملة مسموعة ومفرغة.',
     readingUrl:
-      'https://usul.ai/ar/t/al-sharh-al-sawti-li-zad-al-mustaqni',
+      'https://usul.ai/ar/t/the-delightful-explanation-on-zad-al-mustaqni',
     readingLabel: 'قراءة الشرح',
-    sharhTitle: 'الشرح الصوتي لزاد المستقنع',
+    sharhTitle: 'الشرح الممتع على زاد المستقنع',
     sharhAuthor: 'محمد بن صالح العثيمين',
     sharhUrl:
-      'https://usul.ai/ar/t/al-sharh-al-sawti-li-zad-al-mustaqni',
+      'https://usul.ai/ar/t/the-delightful-explanation-on-zad-al-mustaqni',
     sharhLabel: 'شرح ابن عثيمين',
   },
 
@@ -303,13 +303,13 @@ export const SUNNI_LIBRARY_BOOKS: SunniLibraryBook[] = [
     description:
       'بحث مرتب في السيرة النبوية، مع ترتيب زمني واضح للأحداث.',
     readingUrl:
-      'https://usul.ai/ar/t/ar-raheeq-al-makhtum',
+      'https://usul.ai/ar/t/the-sealed-nectar-with-additions',
     readingLabel: 'قراءة الكتاب',
-    sharhTitle: 'التعليق على الرحيق المختوم',
-    sharhAuthor: 'محمود الملاح',
+    sharhTitle: 'الرحيق المختوم مع زيادات',
+    sharhAuthor: 'صفي الرحمن المباركفوري',
     sharhUrl:
-      'https://usul.ai/ar/t/commentary-on-the-sealed-nectar',
-    sharhLabel: 'التعليق والشرح',
+      'https://usul.ai/ar/t/the-sealed-nectar-with-additions',
+    sharhLabel: 'النسخة المزيدة',
   },
 
   {
@@ -326,7 +326,7 @@ export const SUNNI_LIBRARY_BOOKS: SunniLibraryBook[] = [
     sharhTitle: 'مصادر إضافية للسيرة',
     sharhAuthor: 'مصادر علمية سنية',
     sharhUrl:
-      'https://usul.ai/ar/t/ar-raheeq-al-makhtum',
+      'https://usul.ai/ar/t/the-sealed-nectar-with-additions',
     sharhLabel: 'فتح الكتاب',
   },
 
@@ -339,13 +339,13 @@ export const SUNNI_LIBRARY_BOOKS: SunniLibraryBook[] = [
     description:
       'مسار داخل المكتبة للوصول إلى المصادر الأصلية والشروح والتعليقات.',
     readingUrl:
-      'https://usul.ai/ar/t/ar-raheeq-al-makhtum',
+      'https://usul.ai/ar/t/the-sealed-nectar-with-additions',
     readingLabel: 'ابدأ من الرحيق المختوم',
-    sharhTitle: 'التعليق على الرحيق المختوم',
-    sharhAuthor: 'محمود الملاح',
+    sharhTitle: 'الرحيق المختوم مع زيادات',
+    sharhAuthor: 'صفي الرحمن المباركفوري',
     sharhUrl:
-      'https://usul.ai/ar/t/commentary-on-the-sealed-nectar',
-    sharhLabel: 'التعليق',
+      'https://usul.ai/ar/t/the-sealed-nectar-with-additions',
+    sharhLabel: 'النسخة المزيدة',
   },
 
   // =========================================================
@@ -477,13 +477,13 @@ export const SUNNI_LIBRARY_BOOKS: SunniLibraryBook[] = [
     description:
       'متن مختصر جامع لأبواب أساسية في مصطلح الحديث.',
     readingUrl:
-      'https://usul.ai/ar/t/sharh-nukhbat-al-fikr',
-    readingLabel: 'قراءة الشرح',
+      'https://usul.ai/ar/t/nukhbat-al-fikar-fi-mustalah-ahl-al-athar',
+    readingLabel: 'قراءة المتن',
     sharhTitle: 'شرح نخبة الفكر',
-    sharhAuthor: 'عبد الكريم الخضير',
+    sharhAuthor: 'الملا علي القاري',
     sharhUrl:
-      'https://usul.ai/ar/t/sharh-nukhbat-al-fikr',
-    sharhLabel: 'شرح الخضير',
+      'https://usul.ai/ar/t/sharh-nukhabat-al-fikar-fi-mustalahat-ahl-al-athar',
+    sharhLabel: 'شرح القاري',
   },
 
   {
@@ -513,7 +513,7 @@ export const SUNNI_LIBRARY_BOOKS: SunniLibraryBook[] = [
     description:
       'كتاب تعليمي مبسط في مصطلح الحديث، يمر على الخبر والرواية والإسناد والجرح والتعديل.',
     readingUrl:
-      'https://usul.ai/ar/t/tayseer-mustalah-al-hadith',
+      'https://www.dar-alhadith.com/show_book/10',
     readingLabel: 'قراءة الكتاب',
     sharhTitle: 'شرح وتدريس الكتاب',
     sharhAuthor: 'مصادر تعليمية متخصصة في علم الحديث',
@@ -533,7 +533,7 @@ export const SUNNI_LIBRARY_BOOKS: SunniLibraryBook[] = [
     id: 'tafsir-tabari', category: 'tafsir', title: 'جامع البيان في تأويل القرآن',
     author: 'محمد بن جرير الطبري', level: 'متقدم',
     description: 'تفسير بالمأثور مع أسانيد وآثار وأقوال المفسرين واللغة والترجيح.',
-    readingUrl: 'https://usul.ai/ar/t/tafsir-al-tabari-jami-al-bayan', readingLabel: 'قراءة التفسير',
+    readingUrl: 'https://usul.ai/ar/t/jamic-bayan', readingLabel: 'قراءة التفسير',
   },
   {
     id: 'tafsir-ibnkathir-mukhtasar', category: 'tafsir', title: 'مختصر تفسير ابن كثير',
@@ -552,14 +552,14 @@ export const SUNNI_LIBRARY_BOOKS: SunniLibraryBook[] = [
     author: 'يحيى بن شرف النووي', level: 'مبتدئ',
     description: 'أبواب مختارة من الأحاديث النبوية في الآداب والعبادات والفضائل.',
     readingUrl: 'https://usul.ai/ar/t/riyad-salihin', readingLabel: 'قراءة الكتاب',
-    sharhTitle: 'شرح رياض الصالحين', sharhAuthor: 'محمد بن صالح العثيمين',
-    sharhUrl: 'https://usul.ai/ar/t/sharh-riyad-al-salihin-1', sharhLabel: 'قراءة الشرح',
+    sharhTitle: 'شرح رياض الصالحين', sharhAuthor: 'أحمد حطيبة',
+    sharhUrl: 'https://usul.ai/ar/t/sharh-riyad-al-salihin', sharhLabel: 'قراءة الشرح',
   },
   {
     id: 'hadith-shamail', category: 'hadith-books', title: 'الشمائل المحمدية',
     author: 'محمد بن عيسى الترمذي', level: 'متوسط',
     description: 'كتاب في وصف هدي النبي ﷺ وشمائله وأخلاقه المروية.',
-    readingUrl: 'https://usul.ai/ar/t/shamail-muhammadiyya', readingLabel: 'قراءة الكتاب',
+    readingUrl: 'https://usul.ai/ar/t/mukhtasar-shamail-muhammadiyya', readingLabel: 'قراءة الكتاب',
   },
 ]
 

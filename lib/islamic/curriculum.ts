@@ -24,12 +24,12 @@ const extras: SunniLibraryBook[] = [
 const YT = (id: string) => `https://www.youtube.com/playlist?list=${id}`
 // These are real source pages/playlists, never generated search links.
 const resources: Record<string, Partial<LearningCourse>> = {
-  'aq-lumat': { downloadUrl: 'https://shamela.org/gen/05e3690ce9c945c6867887ca83f912aa_gen.pdf?download=1', videoUrl: YT('PLabBqCjtdZ0GuYbsA97BTc5o4mhMfMoXM'), videoAuthor: 'صالح آل الشيخ', audioSourceUrl: 'https://islamhouse.com/ar/audios/312573/' },
+  'aq-lumat': { downloadUrl: 'https://shamela.org/gen/05e3690ce9c945c6867887ca83f912aa_gen.pdf', videoUrl: YT('PLabBqCjtdZ0GuYbsA97BTc5o4mhMfMoXM'), videoAuthor: 'صالح آل الشيخ', audioSourceUrl: 'https://islamhouse.com/ar/audios/312573/' },
   'fiqh-mulakhkhas': { downloadUrl: 'https://d1.islamhouse.com/data/ar/ih_books/single_01/ar_Fiqh_Summary.pdf', videoUrl: YT('PL3523jgHxjkY2hy-9-YqgbS3yzGhQkmuq') },
   'seerah-raheeq': { videoUrl: YT('PLQI-l5kqLXsaVs1q5_4pnq7bKB-yYoYeW'), videoAuthor: 'عبد الرحمن العجلان' },
   'usul-tafsir-hisan': { videoUrl: YT('PLpl0y8qVS70S5DK8ag-dEZqjskIITryOG'), audioSourceUrl: 'https://www.al-badr.net/sub/101' },
   'usul-fiqh-waraqat': { downloadUrl: 'https://d1.islamhouse.com/data/ar/ih_books/single_02/ar_alwarakat_fe_osol_elfiqh.pdf', videoUrl: YT('PLiTKQO5a7ZXn5itW6X7-AqsCDWSgDqIkl'), videoAuthor: 'محمد بن صالح العثيمين' },
-  'usul-hadith-bayquniyyah': { videoUrl: YT('PLWzzF688g_ng8Wmo421MPpDWrZT-fu1as'), audioSourceUrl: 'https://audio.islamweb.net/AUDIO/index.php?page=lecview&sid=162&lg=714' },
+  'usul-hadith-bayquniyyah': { videoUrl: YT('PLXS0usquloW95NVJlqnAMyzY1IdmTN-BU'), audioSourceUrl: 'https://audio.islamweb.net/audio/index.php?page=lecview&read=0&sid=162' },
   'hadith-shamail': { downloadUrl: 'https://d1.islamhouse.com/data/ar/ih_books/single8/ar_shmeel_mohamadia.pdf', videoUrl: YT('PLL77AuOlMm6TMefGbtKOd-g7EtIUDkyky'), resourceNote: 'الشرح المرئي لمختصر الشمائل المحمدية للشيخ عبد الرزاق البدر.' },
   'fiqh-bulugh': { videoUrl: YT('PL3523jgHxjkaxWI32jnj8Gx3dGvkSrmli') },
   'aq-tahawiyyah': { videoUrl: YT('PLtmYkyY8ieMYuZJz3ROOYGz2DTR65xuQf') },
@@ -46,10 +46,10 @@ const resources: Record<string, Partial<LearningCourse>> = {
   'seerah-ibn-hisham': { videoUrl: YT('PLvgpUtaV9tDubz7_d4tfEOfM9bTjjJbUx') },
   'usul-fiqh-rawdah': { videoUrl: YT('PLZQ52aPDC9GDknYN6iDKrTkXQBGKP-Ou0') },
   'tafsir-ibnkathir-mukhtasar': { videoUrl: YT('PLgaTRTylCbZAaRhXYobg2mVSWhDTLzAOp') },
-  'hadith-riyad': { videoUrl: YT('PLXS0usquloW9kO9XISmGQbdKHoap4EQPX'), audioSourceUrl: 'https://audio.islamweb.net/AUDIO/index.php?page=lecview&sid=162&lg=118' },
+  'hadith-riyad': { videoUrl: YT('PLXS0usquloW9kO9XISmGQbdKHoap4EQPX'), audioSourceUrl: 'https://audio.islamweb.net/audio/index.php?page=lecview&read=0&sid=162' },
 }
 const pdfEditions: Record<string, string> = {
-  "aq-lumat": "https://shamela.org/gen/05e3690ce9c945c6867887ca83f912aa_gen.pdf?download=1",
+  "aq-lumat": "https://shamela.org/gen/05e3690ce9c945c6867887ca83f912aa_gen.pdf",
   "fiqh-mulakhkhas": "https://d1.islamhouse.com/data/ar/ih_books/single_01/ar_Fiqh_Summary.pdf",
   "seerah-raheeq": "https://assets.usul.ai/pdfs/iH_Ka_GPe8.pdf",
   "usul-tafsir-hisan": "https://d1.islamhouse.com/data/ar/ih_books/single2/ar_alhasan_rules.pdf",
@@ -71,7 +71,7 @@ const pdfEditions: Record<string, string> = {
   "hadith-sahih-bukhari": "https://assets.usul.ai/pdfs/P7WB-vyEAv.pdf",
   "fiqh-bulugh": "https://d1.islamhouse.com/data/ar/ih_books/single-03/ar-bulugh-almaram.pdf",
   "aq-tahawiyyah": "https://archive.org/download/FP0177/0177.pdf",
-  "usul-tafsir-itqan": "https://shamela.org/gen/1e2b70b75719ee5e8b78a6c0e7c11d07_gen.pdf?download=1",
+  "usul-tafsir-itqan": "https://shamela.org/gen/1e2b70b75719ee5e8b78a6c0e7c11d07_gen.pdf",
   "tafsir-taysir-qattan": "https://shamela.org/gen/87bdf124a18abe12f093c6c6b1ab6b27_gen.pdf"
 }
 const videoAuthors: Record<string, string> = {
