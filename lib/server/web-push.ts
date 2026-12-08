@@ -103,10 +103,12 @@ export async function dispatchWebReminders() {
     claimed++
     const events = data.events as ReminderEvent[], settings = data.settings as WebReminderSettings
     let remaining = events.filter(e => e.at > now), lastError = '', retry = false
+    const delivered = new Set<string>()
     try {
       // Never deliver a backlog of old adhans after the scheduler or phone was offline.
       for (const event of events.filter(e => e.at <= now && e.at >= now - 120000).slice(0, 6)) {
         await sendWebNotification(data.subscription as PushSubscription, { title: event.title, body: event.body, url: event.url, tag: `samee3-${event.kind}-${event.at}` })
+        delivered.add(`${event.kind}-${event.at}`)
         sent++
       }
       if (!remaining.length || remaining[remaining.length - 1].at < now + 86400000) remaining = await plannedEvents(settings, now)
@@ -115,7 +117,7 @@ export async function dispatchWebReminders() {
       if (status === 404 || status === 410) { await reference.delete(); removed++; return }
       failed++; retry = true; lastError = 'تعذر إرسال أو تجديد بعض التذكيرات. ستتم المحاولة تلقائيًا.'
       // Keep unsent events briefly for transient failures; stable notification tags collapse retries.
-      remaining = events.filter(e => e.at > now - 120000)
+      remaining = events.filter(e => e.at > now || (e.at >= now - 120000 && !delivered.has(`${e.kind}-${e.at}`)))
     }
     await reference.update({ events: remaining, nextAt: retry ? Math.min(remaining.find(e => e.at > now)?.at ?? Number.MAX_SAFE_INTEGER, now + 60000) : remaining[0]?.at ?? Number.MAX_SAFE_INTEGER, leaseUntil: 0, lastProcessedAt: now, lastError })
   }

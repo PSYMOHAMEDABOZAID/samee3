@@ -10,6 +10,8 @@ type Question = { surahName: string; surahNumber: number; ayahNumber: number; pr
 const STORE = 'samee3_quiz_v1'
 const ROUND = 10
 
+const arabicNumber = (n: number) => String(n).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[Number(d)])
+
 function shuffle<T>(list: T[]): T[] {
   const a = [...list]
   for (let i = a.length - 1; i > 0; i--) {
@@ -123,7 +125,7 @@ export default function QuizPage() {
             {loading || !question ? <p className="py-10 text-center text-sm font-bold text-mushaf-teal">جاري تجهيز السؤال...</p> : (
               <>
                 <p className="text-xs font-bold text-gray-400">سورة {question.surahName} - الآية {question.ayahNumber}</p>
-                <p className="mt-3 text-xl leading-[2.4] text-mushaf-dark">{question.prompt}</p>
+                <p dir="rtl" className="mt-3 font-uthmani text-[1.65rem] leading-[2.5] text-mushaf-dark" style={{ fontFamily: '"KFGQPC Uthmanic Script HAFS", serif', wordSpacing: 0, textRendering: 'optimizeLegibility' }}>{question.prompt} <span className="text-mushaf-gold">﴿{arabicNumber(question.ayahNumber)}﴾</span></p>
                 <p className="mt-4 text-sm font-black text-mushaf-teal">ما الآية التي بعدها؟</p>
                 <div className="mt-3 grid gap-2">
                   {question.options.map((option, index) => {
@@ -131,8 +133,8 @@ export default function QuizPage() {
                     const right = index === question.answer
                     const cls = !done ? 'border-mushaf-border/50 bg-mushaf-paper hover:bg-white' : right ? 'border-emerald-400 bg-emerald-50' : index === picked ? 'border-rose-400 bg-rose-50' : 'border-mushaf-border/30 bg-mushaf-paper opacity-60'
                     return (
-                      <button key={index} type="button" disabled={done} onClick={() => choose(index)} className={`flex items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-right text-lg leading-[2.2] transition ${cls}`}>
-                        <span>{option}</span>
+                      <button key={index} type="button" disabled={done} onClick={() => choose(index)} className={`flex items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-right transition ${cls}`}>
+                        <span dir="rtl" className="font-uthmani text-[1.45rem] leading-[2.4]" style={{ fontFamily: '"KFGQPC Uthmanic Script HAFS", serif', wordSpacing: 0 }}>{option}</span>
                         {done && right && <Check size={20} className="shrink-0 text-emerald-600" aria-label="الإجابة الصحيحة" />}
                         {done && !right && index === picked && <X size={20} className="shrink-0 text-rose-600" aria-label="إجابة خاطئة" />}
                       </button>

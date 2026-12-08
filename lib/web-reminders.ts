@@ -92,5 +92,26 @@ export function reminderEvents(settings: WebReminderSettings, after: number, day
     const at = day.instants?.[prayer.id] ?? prayerInstant(day.date, day.timings[prayer.id], day.timezone)
     if (at > after) events.push({ at, kind: prayer.id, title: `حان وقت صلاة ${prayer.name}`, body: `${settings.city} • ${day.timings[prayer.id].slice(0, 5)}. حيّ على الصلاة.`, url: '/prayer' })
   }
-  return events.sort((a, b) => a.at - b.at || a.kind.localeCompare(b.kind))
+  return spreadReminders(events).sort((a, b) => a.at - b.at || a.kind.localeCompare(b.kind))
+}
+
+const GAP_MS = 10 * 60000
+const PRIORITY = ['quran', 'morning', 'evening', 'audio', 'library', 'hadith']
+/**
+ * Two reminders must never arrive together. Prayer times never move. Any other reminder that falls
+ * within 10 minutes of a prayer or of a reminder already placed moves later in 10-minute steps,
+ * highest-priority reminders keeping their time first.
+ */
+export function spreadReminders(events: ReminderEvent[]): ReminderEvent[] {
+  const fixed = events.filter(event => !PRIORITY.includes(event.kind))
+  const placed = fixed.map(event => event.at)
+  const movable = events.filter(event => PRIORITY.includes(event.kind))
+    .sort((a, b) => PRIORITY.indexOf(a.kind) - PRIORITY.indexOf(b.kind) || a.at - b.at)
+  const moved = movable.map(event => {
+    let at = event.at
+    for (let step = 0; step < 12 && placed.some(other => Math.abs(other - at) < GAP_MS); step++) at += GAP_MS
+    placed.push(at)
+    return at === event.at ? event : { ...event, at }
+  })
+  return [...fixed, ...moved]
 }
