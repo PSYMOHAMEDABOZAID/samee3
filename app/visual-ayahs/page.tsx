@@ -2337,6 +2337,9 @@ export default function VisualAyahsPage() {
     const mime = [
       'video/mp4;codecs="avc1.42E01E,mp4a.40.2"',
       'video/mp4',
+      'video/webm;codecs=vp9,opus',
+      'video/webm;codecs=vp8,opus',
+      'video/webm',
     ].find(
       (type) =>
         MediaRecorder.isTypeSupported(
@@ -2543,19 +2546,42 @@ export default function VisualAyahsPage() {
             .getAudioTracks(),
         ])
 
-      const mediaRecorder =
-        new MediaRecorder(
+      const recorderOptions = {
+        videoBitsPerSecond:
+          design.quality === 1080
+            ? 5_000_000
+            : 3_000_000,
+        audioBitsPerSecond: 128_000,
+      }
+
+      let usedMime = mime
+      let mediaRecorder: MediaRecorder
+
+      try {
+        mediaRecorder = new MediaRecorder(
           recordedStream,
-          {
-            mimeType: mime,
-            videoBitsPerSecond:
-              design.quality === 1080
-                ? 5_000_000
-                : 3_000_000,
-            audioBitsPerSecond:
-              128_000,
-          }
+          { mimeType: mime, ...recorderOptions }
         )
+      } catch {
+        // Some browsers claim MP4 support but cannot start it: fall back to WebM.
+        const fallback = [
+          'video/webm;codecs=vp9,opus',
+          'video/webm;codecs=vp8,opus',
+          'video/webm',
+        ].find(type => MediaRecorder.isTypeSupported(type))
+
+        if (!fallback) {
+          throw new Error('هذا المتصفح لا يدعم تصدير الفيديو. جرّب Chrome أو Safari حديث.')
+        }
+
+        usedMime = fallback
+        mediaRecorder = new MediaRecorder(
+          recordedStream,
+          { mimeType: fallback, ...recorderOptions }
+        )
+      }
+
+      const isWebm = usedMime.startsWith('video/webm')
 
       recorder = mediaRecorder
 
@@ -2642,7 +2668,7 @@ export default function VisualAyahsPage() {
               const output = new Blob(
                 chunks,
                 {
-                  type: 'video/mp4',
+                  type: isWebm ? 'video/webm' : 'video/mp4',
                 }
               )
 
@@ -2826,7 +2852,7 @@ export default function VisualAyahsPage() {
         url,
         blob,
         filename:
-          `samee3-${surah}-${from}-${to}.mp4`,
+          `samee3-${surah}-${from}-${to}.${isWebm ? 'webm' : 'mp4'}`,
       })
 
       setProgress(100)
