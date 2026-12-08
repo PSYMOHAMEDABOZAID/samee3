@@ -362,11 +362,13 @@ function SceneCard({
   selected,
   disabled,
   onPick,
+  label,
 }: {
   item: Scene
   selected: boolean
   disabled: boolean
   onPick: () => void
+  label?: string
 }) {
   const [preview, setPreview] =
     useState(item.videoURL || '')
@@ -525,7 +527,7 @@ function SceneCard({
       </div>
 
       <p className="break-words p-2 text-xs font-bold">
-        {item.name}
+        {label || item.name}
       </p>
     </button>
   )
@@ -784,26 +786,43 @@ export default function VisualAyahsPage() {
     [repository, local]
   )
 
+  const [favorites, setFavorites] = useState<string[]>([])
+  useEffect(() => {
+    try {
+      const v = JSON.parse(localStorage.getItem('samee3_visual_favs_v1') || '[]')
+      if (Array.isArray(v)) setFavorites(v.filter((x) => typeof x === 'string'))
+    } catch {}
+  }, [])
+  const toggleFavorite = (id: string) =>
+    setFavorites((prev) => {
+      const next = prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
+      try { localStorage.setItem('samee3_visual_favs_v1', JSON.stringify(next)) } catch {}
+      return next
+    })
+
   const groups = useMemo(
     () => [
       'الكل',
+      ...(favorites.length ? ['★ المفضلة'] : []),
       ...Array.from(
         new Set(
           allScenes.map((s) => s.group)
         )
       ),
     ],
-    [allScenes]
+    [allScenes, favorites.length]
   )
 
   const shownScenes = useMemo(
     () =>
       category === 'الكل'
         ? allScenes
-        : allScenes.filter(
-            (s) => s.group === category
-          ),
-    [category, allScenes]
+        : category === '★ المفضلة'
+          ? allScenes.filter((s) => favorites.includes(s.id))
+          : allScenes.filter(
+              (s) => s.group === category
+            ),
+    [category, allScenes, favorites]
   )
 
   const chapter = surahs.find(
@@ -3173,9 +3192,18 @@ export default function VisualAyahsPage() {
                 </div>
 
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
-                  {shownScenes.map((item) => (
+                  {shownScenes.map((item, index) => (
+                    <div key={item.id} className="relative">
+                    <button
+                      type="button"
+                      onClick={() => toggleFavorite(item.id)}
+                      aria-label={favorites.includes(item.id) ? 'إزالة من المفضلة' : 'إضافة للمفضلة'}
+                      className="absolute right-2 top-2 z-10 rounded-full bg-black/50 px-2 py-1 text-base leading-none text-white"
+                    >
+                      {favorites.includes(item.id) ? '★' : '☆'}
+                    </button>
                     <SceneCard
-                      key={item.id}
+                      label={/^[\d\s]*(video|\d)|fps|medium/i.test(item.name) ? 'خلفية ' + (index + 1) : undefined}
                       item={item}
                       selected={
                         scene.id === item.id
@@ -3185,6 +3213,7 @@ export default function VisualAyahsPage() {
                         pickScene(item)
                       }
                     />
+                    </div>
                   ))}
                 </div>
 
@@ -3803,11 +3832,11 @@ export default function VisualAyahsPage() {
                           }
                         >
                           <option value={720}>
-                            720p
+                            720p · خفيفة (حجم أصغر)
                           </option>
 
                           <option value={1080}>
-                            1080p
+                            1080p · عالية الجودة
                           </option>
                         </select>
                       </label>
@@ -4372,7 +4401,7 @@ export default function VisualAyahsPage() {
                         }
                       >
                         <Download size={17} />
-                        تنزيل
+                        تنزيل على الجهاز
                       </a>
 
                       <button
