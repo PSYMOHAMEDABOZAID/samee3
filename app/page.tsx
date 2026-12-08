@@ -551,6 +551,13 @@ export default function HomePage() {
             />
 
             <QuickServiceCard
+              href="/tasbih"
+              icon={Compass}
+              title="المسبحة"
+              description="عدّاد التسبيح"
+            />
+
+            <QuickServiceCard
               href="/tajweed"
               icon={Compass}
               title="القرآن بالتجويد"
