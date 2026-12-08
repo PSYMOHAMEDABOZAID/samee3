@@ -32,6 +32,14 @@ module.exports = (phase) => {
       '/api/quran-now-playing': ['./data/mushaf/*.text.json.gz'],
     },
     typescript: { ignoreBuildErrors: false },
+    async redirects() {
+      // Heavy media is served from the free Cloudflare media host (supports Range requests).
+      const mediaHost = process.env.SAMEE3_MEDIA_HOST || 'https://samee3-media-range.abo3bdalr7man5080.workers.dev'
+      return [
+        { source: '/audio/adhkar/:path*', destination: mediaHost + '/audio/adhkar/:path*', permanent: false },
+        { source: '/visual-backgrounds/:path*', destination: mediaHost + '/visual-backgrounds/:path*', permanent: false },
+      ]
+    },
     async headers() {
       return [
         { source: '/sw.js', headers: [{ key: 'Cache-Control', value: 'no-cache, max-age=0, must-revalidate' }, { key: 'Service-Worker-Allowed', value: '/' }] },
