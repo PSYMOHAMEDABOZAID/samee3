@@ -6,6 +6,7 @@ import { KHUTBAH_SCHOLARS, libraryAudioSource } from '@/lib/audio-catalog'
 import { alafasyFullMushafsForRiwaya, extendRiwayatWithAlafasy } from '@/lib/alafasy-five-mushafs'
 import { appAudio, useAppAudio } from '@/lib/app-audio'
 import type { LibraryPlayerItem as PlayerItem } from '@/lib/persistent-player'
+import { addToPlaylist, createPlaylist, deletePlaylist, readPlaylists, recordPlay, removeFromPlaylist, topListened, type ListenEntry, type Playlist } from '@/lib/user-audio-lists'
 import {
   useCallback,
   useEffect,
@@ -31,6 +32,7 @@ import {
   Headphones,
   Library,
   ListMusic,
+  ListPlus,
   Loader2,
   MoreHorizontal,
   Pause,
@@ -120,7 +122,7 @@ type OfflineRecord = {
   item?: PlayerItem
 }
 
-type TabKey = 'quran' | 'alafasy' | 'ruqyah' | 'khutbah' | 'sunnah'
+type TabKey = 'quran' | 'alafasy' | 'ruqyah' | 'khutbah' | 'sunnah' | 'playlists'
 
 type AudioTransferOptions = {
   signal?: AbortSignal
@@ -1013,6 +1015,7 @@ function SectionIcon({ type }: { type: TabKey }) {
   if (type === 'alafasy') return <Headphones size={20} />
   if (type === 'ruqyah') return <Sparkles size={20} />
   if (type === 'khutbah') return <Radio size={20} />
+  if (type === 'playlists') return <ListMusic size={20} />
   return <Library size={20} />
 }
 
@@ -1099,6 +1102,9 @@ export default function AudioPage() {
   const [offlineKeys, setOfflineKeys] = useState<Set<string>>(new Set())
   const [sharedQuranUrls, setSharedQuranUrls] = useState<Set<string>>(new Set())
   const [savedItems, setSavedItems] = useState<PlayerItem[]>([])
+  const [playlists, setPlaylists] = useState<Playlist[]>([])
+  const [topPlays, setTopPlays] = useState<ListenEntry[]>([])
+  const [newPlaylistName, setNewPlaylistName] = useState('')
   const [isOffline, setIsOffline] = useState(false)
   const [showSaved, setShowSaved] = useState(false)
 
@@ -1620,8 +1626,18 @@ export default function AudioPage() {
     }))
   }, [availableSurahs, selectedMoshaf, selectedReciter, selectedRiwaya])
 
+  const refreshLists = useCallback(() => {
+    setPlaylists(readPlaylists())
+    setTopPlays(topListened(8))
+  }, [])
+
+  useEffect(() => {
+    if (activeTab === 'playlists') refreshLists()
+  }, [activeTab, refreshLists])
+
   const startPlayer = useCallback(
     async (_item: PlayerItem, nextQueue: PlayerItem[], nextIndex: number, autoplay = true) => {
+      recordPlay(_item)
       appAudio.start({ scope: 'library', href: '/audio', index: nextIndex, autoplay,
         queue: nextQueue.map(item => ({ url: item.audioUrl, title: item.title, subtitle: item.reciterName, library: item })) })
     }, []
@@ -2081,6 +2097,7 @@ export default function AudioPage() {
     ruqyah: 'الرُّقية الشرعية',
     khutbah: 'الخطب والدروس',
     sunnah: 'كتب السنة الصوتية',
+    playlists: 'قوائمي والأكثر استماعًا',
   }
 
   const tabDescription: Record<TabKey, string> = {
@@ -2089,6 +2106,7 @@ export default function AudioPage() {
     ruqyah: 'مصادر الرقية المتاحة صوتيًا مع مشغل موحّد للمكتبة.',
     khutbah: 'الخطب والدروس الصوتية التي يعيدها مصدر المكتبة المتاح.',
     sunnah: 'كتب الحديث والشروح والسلاسل الصوتية المتاحة في المصدر.',
+    playlists: 'قوائم تشغيل خاصة بيك وأكثر ما استمعت إليه. محفوظة على جهازك فقط.',
   }
 
   const currentOffline = player
@@ -2164,7 +2182,7 @@ export default function AudioPage() {
 
               <div className="rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-center">
                 <p className="text-[10px] text-white/50">السور المتاحة</p>
-                <p className="mt-1 text-lg font-black">{arabicDigits(availableSurahs.length)}</p>
+                <p className="mt-1 text-lg font-black">{selectedMoshaf ? arabicDigits(availableSurahs.length) : '—'}</p>
               </div>
 
               <div className="rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-center">
@@ -2393,12 +2411,13 @@ export default function AudioPage() {
         )}
 
         <section className="mt-6">
-          <div className="grid gap-2 rounded-3xl border border-mushaf-border/35 bg-white p-2 shadow-sm sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid gap-2 rounded-3xl border border-mushaf-border/35 bg-white p-2 shadow-sm sm:grid-cols-2 lg:grid-cols-5">
             {([
               ['quran', 'القرآن الكريم'],
               ['alafasy', 'روايات العفاسي'],
               ['ruqyah', 'الرُّقية الشرعية'],
               ['khutbah', 'الخطب والدروس'],
+              ['playlists', 'قوائمي'],
             ] as Array<[TabKey, string]>).map(([tab, label]) => {
               const active = activeTab === tab
 
@@ -2416,7 +2435,7 @@ export default function AudioPage() {
                     setShowReciters(false)
                     setShowSurahs(false)
 
-                    if (tab !== 'quran' && tab !== 'alafasy') {
+                    if (tab === 'ruqyah' || tab === 'khutbah' || tab === 'sunnah') {
                       setKhutbahScholarId('')
                       setKhutbahHasMore(false)
                       setSelectedSunnahBookId(null)
@@ -2726,6 +2745,19 @@ export default function AudioPage() {
                               >
                                 {busy ? <Loader2 size={16} className="animate-spin" /> : saved ? <Check size={16} /> : <WifiOff size={16} />}
                               </button>
+
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  if (!currentItem) return
+                                  const result = addToPlaylist(currentItem)
+                                  notify(result.added ? `اتضافت «${surah.name}» لقائمة «${result.name}»` : `«${surah.name}» موجودة بالفعل في «${result.name}»`)
+                                }}
+                                className="flex h-10 w-10 items-center justify-center rounded-full bg-mushaf-paper text-mushaf-teal"
+                                title="إضافة لقائمة التشغيل"
+                              >
+                                <ListPlus size={16} />
+                              </button>
                             </div>
                           </div>
                         </div>
@@ -2740,6 +2772,113 @@ export default function AudioPage() {
           <AlafasyRiwayatContent embedded />
         ) : (
           <>
+            {activeTab === 'playlists' && (
+              <section className="mt-7 space-y-5">
+                <div className="rounded-[2rem] border border-mushaf-gold/20 bg-white p-5 shadow-sm sm:p-6">
+                  <div className="flex items-center gap-3">
+                    <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-mushaf-paper text-mushaf-gold"><ListMusic size={24} /></div>
+                    <div>
+                      <h2 className="text-xl font-black text-mushaf-dark">الأكثر استماعًا</h2>
+                      <p className="mt-1 text-xs text-gray-500">أكثر ما سمعته، محفوظ على جهازك فقط.</p>
+                    </div>
+                  </div>
+                  {topPlays.length === 0 ? (
+                    <p className="mt-4 rounded-2xl bg-mushaf-paper p-4 text-center text-sm font-bold text-gray-500">لسه مفيش استماع متسجّل. شغّل أي سورة أو مقطع وهيظهر هنا.</p>
+                  ) : (
+                    <div className="mt-4 grid gap-2">
+                      {topPlays.map((entry, idx) => (
+                        <div key={entry.item.audioUrl} className="flex items-center gap-3 rounded-2xl border border-mushaf-border/30 bg-white p-3">
+                          <button type="button" onClick={() => void startPlayer(entry.item, topPlays.map(e => e.item), idx)} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-mushaf-paper text-mushaf-teal" title="تشغيل">
+                            <Play size={17} fill="currentColor" />
+                          </button>
+                          <div className="min-w-0 flex-1">
+                            <p className="truncate font-black text-mushaf-dark">{entry.item.title}</p>
+                            <p className="mt-0.5 truncate text-[11px] text-gray-400">{entry.item.reciterName}</p>
+                          </div>
+                          <span className="shrink-0 rounded-xl bg-mushaf-teal/10 px-3 py-1.5 text-xs font-black text-mushaf-teal">{arabicDigits(entry.count)} {entry.count > 2 ? 'مرات' : 'مرة'}</span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                <div className="rounded-[2rem] border border-mushaf-border/35 bg-white p-5 shadow-sm sm:p-6">
+                  <h2 className="text-xl font-black text-mushaf-dark">قوائم التشغيل الخاصة بي</h2>
+                  <p className="mt-1 text-xs leading-6 text-gray-500">اجمع سورك المفضلة في قوائم، على جهازك فقط. من تبويب القرآن اضغط زرار الإضافة جنب أي سورة، وتروح لآخر قائمة استخدمتها.</p>
+
+                  <div className="mt-4 flex gap-2">
+                    <input
+                      value={newPlaylistName}
+                      onChange={(event: ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setNewPlaylistName(event.target.value)}
+                      placeholder="اسم قائمة جديدة (مثال: ورد الفجر)"
+                      className="min-w-0 flex-1 rounded-2xl bg-mushaf-paper px-4 py-3 text-sm font-bold outline-none"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const name = newPlaylistName.trim()
+                        if (!name) { notify('اكتب اسم القائمة الأول'); return }
+                        setPlaylists(createPlaylist(name))
+                        setNewPlaylistName('')
+                        notify(`اتعملت قائمة «${name}»`)
+                      }}
+                      className="shrink-0 rounded-2xl bg-mushaf-teal px-5 py-3 text-sm font-bold text-white"
+                    >أنشئ</button>
+                  </div>
+
+                  {playlists.length === 0 ? (
+                    <p className="mt-4 rounded-2xl bg-mushaf-paper p-4 text-center text-sm font-bold text-gray-500">مفيش قوائم لسه. أنشئ واحدة، أو ضيف أي سورة من تبويب القرآن وهتتعمل «قائمتي» لوحدها.</p>
+                  ) : (
+                    <div className="mt-4 grid gap-3">
+                      {playlists.map(list => (
+                        <div key={list.id} className="rounded-2xl border border-mushaf-border/30 bg-white p-4">
+                          <div className="flex items-center gap-2">
+                            <div className="min-w-0 flex-1">
+                              <p className="truncate font-black text-mushaf-dark">{list.name}</p>
+                              <p className="mt-0.5 text-[11px] text-gray-400">{arabicDigits(list.items.length)} {list.items.length === 1 ? 'مقطع' : 'مقاطع'}</p>
+                            </div>
+                            <button
+                              type="button"
+                              disabled={!list.items.length}
+                              onClick={() => void startPlayer(list.items[0], list.items, 0)}
+                              className="flex items-center gap-1.5 rounded-xl bg-mushaf-teal px-4 py-2 text-xs font-bold text-white disabled:opacity-40"
+                            ><Play size={14} fill="currentColor" />شغّل الكل</button>
+                            <button
+                              type="button"
+                              onClick={() => { setPlaylists(deletePlaylist(list.id)); notify(`اتحذفت قائمة «${list.name}»`) }}
+                              className="flex h-9 w-9 items-center justify-center rounded-xl bg-red-50 text-red-600"
+                              title="حذف القائمة"
+                            ><Trash2 size={15} /></button>
+                          </div>
+                          {list.items.length > 0 && (
+                            <div className="mt-3 grid gap-1.5">
+                              {list.items.map((item, idx) => (
+                                <div key={`${item.audioUrl}-${idx}`} className="flex items-center gap-2 rounded-xl bg-mushaf-paper px-3 py-2">
+                                  <button type="button" onClick={() => void startPlayer(item, list.items, idx)} className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white text-mushaf-teal" title="تشغيل">
+                                    <Play size={14} fill="currentColor" />
+                                  </button>
+                                  <div className="min-w-0 flex-1">
+                                    <p className="truncate text-sm font-bold text-mushaf-dark">{item.title}</p>
+                                    <p className="truncate text-[10px] text-gray-400">{item.reciterName}</p>
+                                  </div>
+                                  <button
+                                    type="button"
+                                    onClick={() => setPlaylists(removeFromPlaylist(list.id, idx))}
+                                    className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-gray-400 hover:text-red-500"
+                                    title="إزالة من القائمة"
+                                  ><X size={14} /></button>
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </section>
+            )}
+
             {activeTab === 'ruqyah' && (
               <section className="mt-7">
                 <div className="rounded-[2rem] border border-mushaf-gold/20 bg-white p-5 shadow-sm sm:p-6">
