@@ -2571,31 +2571,41 @@ export default function VisualAyahsPage() {
         audioBitsPerSecond: 128_000,
       }
 
-      let usedMime = mime
-      let mediaRecorder: MediaRecorder
+      // Safari can advertise an MP4 codec string and still throw when the
+      // recorder is actually constructed, so try every candidate in order
+      // (MP4 first, then WebM) instead of giving up after the first failure.
+      const candidates = [
+        mime,
+        'video/mp4',
+        'video/webm;codecs=vp9,opus',
+        'video/webm;codecs=vp8,opus',
+        'video/webm',
+      ].filter(Boolean) as string[]
 
-      try {
-        mediaRecorder = new MediaRecorder(
-          recordedStream,
-          { mimeType: mime, ...recorderOptions }
-        )
-      } catch {
-        // Some browsers claim MP4 support but cannot start it: fall back to WebM.
-        const fallback = [
-          'video/webm;codecs=vp9,opus',
-          'video/webm;codecs=vp8,opus',
-          'video/webm',
-        ].find(type => MediaRecorder.isTypeSupported(type))
+      let usedMime = ''
+      let mediaRecorder: MediaRecorder | null = null
 
-        if (!fallback) {
-          throw new Error('هذا المتصفح لا يدعم تصدير الفيديو. جرّب Chrome أو Safari حديث.')
+      for (const candidate of candidates) {
+        try {
+          mediaRecorder = new MediaRecorder(
+            recordedStream,
+            { mimeType: candidate, ...recorderOptions }
+          )
+          usedMime = candidate
+          break
+        } catch {
+          mediaRecorder = null
         }
+      }
 
-        usedMime = fallback
-        mediaRecorder = new MediaRecorder(
-          recordedStream,
-          { mimeType: fallback, ...recorderOptions }
-        )
+      if (!mediaRecorder) {
+        // Last resort: let the browser choose its own default container.
+        try {
+          mediaRecorder = new MediaRecorder(recordedStream, recorderOptions)
+          usedMime = mediaRecorder.mimeType || 'video/mp4'
+        } catch {
+          throw new Error('تعذّر تشغيل مُسجّل الفيديو في هذا المتصفح. حدّث سفاري أو استخدم نسخة أندرويد.')
+        }
       }
 
       const isWebm = usedMime.startsWith('video/webm')
@@ -4455,6 +4465,10 @@ export default function VisualAyahsPage() {
                         مشاركة
                       </button>
                     </div>
+
+                    <p className="text-[11px] leading-6 text-gray-500">
+                      على الآيفون: استخدم زر «مشاركة» واحفظ الفيديو في الصور أو الملفات. زر التنزيل لا يحفظ الملف دائمًا في سفاري.
+                    </p>
 
                     {to < verses.length && (
                       <button
