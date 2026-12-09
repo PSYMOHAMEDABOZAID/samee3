@@ -31,11 +31,11 @@ export default function CardsPage() {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [index, setIndex] = useState(0)
-  const [flipped, setFlipped] = useState(false)
+  const [hidden, setHidden] = useState(false)
   const [mem, setMem] = useState<number[]>([])
 
   const load = useCallback(async (id: string) => {
-    setLoading(true); setError(''); setIndex(0); setFlipped(false)
+    setLoading(true); setError(''); setIndex(0); setHidden(false)
     setMem(readMem(id))
     try {
       const cached = JSON.parse(localStorage.getItem(cacheKey(id)) || 'null')
@@ -74,7 +74,7 @@ export default function CardsPage() {
   }
 
   function go(delta: number) {
-    setFlipped(false)
+    setHidden(false)
     setIndex((i) => Math.min(hadiths.length - 1, Math.max(0, i + delta)))
   }
 
@@ -123,17 +123,19 @@ export default function CardsPage() {
               <p className="mt-8 text-center text-sm font-bold text-mushaf-teal">جاري تحميل البطاقات...</p>
             ) : current ? (
               <>
-                <button type="button" onClick={() => setFlipped((f) => !f)} className="mt-4 w-full rounded-3xl border border-mushaf-border/30 bg-white p-6 text-center shadow-sm transition hover:border-mushaf-teal">
-                  <p className="text-xs font-black text-mushaf-gold">الحديث {ar(current.idInBook)} {memorized && '· حفظته ✓'}</p>
-                  {flipped ? (
-                    <p dir="rtl" className="mt-4 text-lg leading-[2.2] text-mushaf-dark">{current.arabic}</p>
+                <div className="mt-4 w-full rounded-3xl border border-mushaf-border/30 bg-white p-6 text-center shadow-sm">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-xs font-black text-mushaf-gold">الحديث {ar(current.idInBook)} {memorized && '· حفظته ✓'}</p>
+                    <button type="button" onClick={() => setHidden((h) => !h)} className="rounded-xl bg-mushaf-paper px-3 py-1.5 text-[11px] font-bold text-mushaf-teal">
+                      {hidden ? 'أظهر النص' : 'إخفاء النص للتسميع'}
+                    </button>
+                  </div>
+                  {hidden ? (
+                    <p className="my-8 text-sm font-bold text-gray-400">النص مخفي — سمّعه من حفظك، ثم اضغط «أظهر النص» للمراجعة.</p>
                   ) : (
-                    <>
-                      <p dir="rtl" className="mt-4 text-lg leading-[2.2] text-mushaf-dark">{current.arabic.split(' ').slice(0, 10).join(' ')} ...</p>
-                      <p className="mt-4 text-xs font-bold text-gray-400">اضغط لقلب البطاقة وقراءة الحديث كاملًا</p>
-                    </>
+                    <p dir="rtl" className="mt-4 text-xl leading-[2.4] text-mushaf-dark" style={{ fontFamily: '"Amiri Quran", serif', wordSpacing: 0, textRendering: 'optimizeLegibility' }}>{current.arabic}</p>
                   )}
-                </button>
+                </div>
 
                 <div className="mt-4 flex gap-2">
                   <button type="button" onClick={() => go(1)} disabled={index >= hadiths.length - 1} className="flex-1 rounded-2xl bg-mushaf-teal px-4 py-3 text-sm font-bold text-white disabled:opacity-40">التالي</button>
