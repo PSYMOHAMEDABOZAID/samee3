@@ -33,13 +33,17 @@ module.exports = (phase) => {
     },
     typescript: { ignoreBuildErrors: false },
     async redirects() {
-      // Heavy media is served from the free Cloudflare media host (supports Range requests).
+      // Static media comes straight from Cloudflare Pages: the media Worker is out of the path,
+      // so a range request costs no Worker CPU at all.
+      const mediaOrigin = process.env.SAMEE3_MEDIA_ORIGIN || 'https://samee3-media.pages.dev'
+      // External audio (mp3quran, way2quran, ...) still goes through the media Worker: it needs the
+      // host allowlist and the Referer/CORS handling a plain redirect cannot give.
       const mediaHost = process.env.SAMEE3_MEDIA_HOST || 'https://samee3-media-range.abo3bdalr7man5080.workers.dev'
       return [
         // Library audio never streams through Vercel: the Worker proxies it (allowlisted hosts only).
         { source: '/api/audio-proxy', has: [{ type: 'query', key: 'url', value: '(?<u>.+)' }], destination: mediaHost + '/audio-proxy?u=:u', permanent: false },
-        { source: '/audio/adhkar/:path*', destination: mediaHost + '/audio/adhkar/:path*', permanent: false },
-        { source: '/visual-backgrounds/:path*', destination: mediaHost + '/visual-backgrounds/:path*', permanent: false },
+        { source: '/audio/adhkar/:path*', destination: mediaOrigin + '/audio/adhkar/:path*', permanent: false },
+        { source: '/visual-backgrounds/:path*', destination: mediaOrigin + '/visual-backgrounds/:path*', permanent: false },
       ]
     },
     async headers() {
