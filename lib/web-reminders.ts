@@ -18,13 +18,13 @@ function dailyAyah(date: string) {
   return DAILY_AYAHS[Math.abs(days) % DAILY_AYAHS.length]
 }
 export type WebReminderSettings = {
-  quran: boolean; adhkar: boolean; hadith: boolean; prayer: boolean; audio: boolean; library: boolean
+  quran: boolean; adhkar: boolean; hadith: boolean; prayer: boolean; audio: boolean; library: boolean; wirdAfterPrayer: boolean
   quranTime: string; morningTime: string; eveningTime: string; audioTime: string; libraryTime: string
   hadithHours: number; hadithStart: number; hadithEnd: number
   timezone: string; latitude: number | null; longitude: number | null; city: string; method: number; school: number; prayers: string[]
 }
 export const DEFAULT_WEB_REMINDERS: WebReminderSettings = {
-  quran: true, adhkar: true, hadith: false, prayer: false, audio: false, library: false,
+  quran: true, adhkar: true, hadith: false, prayer: false, audio: false, library: false, wirdAfterPrayer: false,
   quranTime: '20:00', morningTime: '07:00', eveningTime: '17:00', audioTime: '13:00', libraryTime: '19:00',
   hadithHours: 3, hadithStart: 8, hadithEnd: 22,
   timezone: 'Asia/Muscat', latitude: null, longitude: null, city: 'الموقع المختار', method: 8, school: 0,
@@ -37,6 +37,8 @@ export function parseWebSettings(raw: unknown): WebReminderSettings {
     if (typeof value[key] !== 'boolean') throw new Error('اختر فئات التذكيرات.')
     result[key] = value[key]
   }
+  // Older saved settings predate this toggle; keep them valid instead of resetting to defaults.
+  result.wirdAfterPrayer = typeof value.wirdAfterPrayer === 'boolean' ? value.wirdAfterPrayer : false
   for (const key of ['quranTime', 'morningTime', 'eveningTime', 'audioTime', 'libraryTime'] as const) {
     if (typeof value[key] !== 'string' || !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value[key])) throw new Error('اكتب المواعيد بصيغة ساعة ودقيقة.')
     result[key] = value[key]
@@ -90,7 +92,10 @@ export function reminderEvents(settings: WebReminderSettings, after: number, day
   if (settings.prayer) for (const day of days) for (const prayer of PRAYERS) {
     if (!settings.prayers.includes(prayer.id)) continue
     const at = day.instants?.[prayer.id] ?? prayerInstant(day.date, day.timings[prayer.id], day.timezone)
-    if (at > after) events.push({ at, kind: prayer.id, title: `حان وقت صلاة ${prayer.name}`, body: `${settings.city} • ${day.timings[prayer.id].slice(0, 5)}. حيّ على الصلاة.`, url: '/prayer' })
+    if (at > after) {
+      events.push({ at, kind: prayer.id, title: `حان وقت صلاة ${prayer.name}`, body: `${settings.city} • ${day.timings[prayer.id].slice(0, 5)}. حيّ على الصلاة.`, url: '/prayer' })
+      if (settings.wirdAfterPrayer) events.push({ at: at + 20 * 60000, kind: 'wird', title: 'اقرأ وردك', body: 'لحظات هادئة مع القرآن بعد الصلاة.', url: '/wird' })
+    }
   }
   return spreadReminders(events).sort((a, b) => a.at - b.at || a.kind.localeCompare(b.kind))
 }
