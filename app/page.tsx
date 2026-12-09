@@ -582,6 +582,13 @@ export default function HomePage() {
             />
 
             <QuickServiceCard
+              href="/cards"
+              icon={Compass}
+              title="بطاقات الحفظ"
+              description="متون الأربعينات وملخصات الكتب"
+            />
+
+            <QuickServiceCard
               href="/teacher"
               icon={Compass}
               title="وضع المعلّم"
