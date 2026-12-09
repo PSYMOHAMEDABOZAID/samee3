@@ -4,11 +4,13 @@ import { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { ArrowRight, BookOpen, Check, GraduationCap, RefreshCw } from 'lucide-react'
 import { SUNNI_LIBRARY_BOOKS } from '@/lib/islamic/sunniLibrary'
+import { MOTAFAG_HADITHS } from '@/lib/motafaq-hadiths'
 
-type Hadith = { idInBook: number; arabic: string }
+type Hadith = { idInBook: number; arabic: string; title?: string; source?: string }
 type Collection = { id: string; name: string }
 
 const COLLECTIONS: Collection[] = [
+  { id: 'motafaq', name: 'المتفق عليه' },
   { id: 'nawawi40', name: 'الأربعون النووية' },
   { id: 'qudsi40', name: 'الأربعون القدسية' },
   { id: 'shahwaliullah40', name: 'أربعون شاه ولي الله' },
@@ -26,7 +28,7 @@ function readMem(id: string): number[] {
 }
 
 export default function CardsPage() {
-  const [tab, setTab] = useState<string>('nawawi40')
+  const [tab, setTab] = useState<string>('motafaq')
   const [hadiths, setHadiths] = useState<Hadith[]>([])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
@@ -37,6 +39,11 @@ export default function CardsPage() {
   const load = useCallback(async (id: string) => {
     setLoading(true); setError(''); setIndex(0); setHidden(false)
     setMem(readMem(id))
+    if (id === 'motafaq') {
+      setHadiths(MOTAFAG_HADITHS)
+      setLoading(false)
+      return
+    }
     try {
       const cached = JSON.parse(localStorage.getItem(cacheKey(id)) || 'null')
       if (cached && Array.isArray(cached) && cached.length) setHadiths(cached)
@@ -125,7 +132,9 @@ export default function CardsPage() {
               <>
                 <div className="mt-4 w-full rounded-3xl border border-mushaf-border/30 bg-white p-6 text-center shadow-sm">
                   <div className="flex items-center justify-between gap-2">
-                    <p className="text-xs font-black text-mushaf-gold">الحديث {ar(current.idInBook)} {memorized && '· حفظته ✓'}</p>
+                    <p className="text-xs font-black text-mushaf-gold">
+                      {current.source || <>الحديث {ar(current.idInBook)}</>} {memorized && '· حفظته ✓'}
+                    </p>
                     <button type="button" onClick={() => setHidden((h) => !h)} className="rounded-xl bg-mushaf-paper px-3 py-1.5 text-[11px] font-bold text-mushaf-teal">
                       {hidden ? 'أظهر النص' : 'إخفاء النص للتسميع'}
                     </button>
@@ -133,7 +142,10 @@ export default function CardsPage() {
                   {hidden ? (
                     <p className="my-8 text-sm font-bold text-gray-400">النص مخفي — سمّعه من حفظك، ثم اضغط «أظهر النص» للمراجعة.</p>
                   ) : (
-                    <p dir="rtl" className="mt-4 text-xl leading-[2.4] text-mushaf-dark" style={{ fontFamily: '"Amiri Quran", serif', wordSpacing: 0, textRendering: 'optimizeLegibility' }}>{current.arabic}</p>
+                    <>
+                      {current.title && <p className="mt-4 text-sm font-black text-mushaf-teal">{current.title}</p>}
+                      <p dir="rtl" className="mt-3 text-xl leading-[2.4] text-mushaf-dark" style={{ fontFamily: '"Amiri Quran", serif', wordSpacing: 0, textRendering: 'optimizeLegibility' }}>{current.arabic}</p>
+                    </>
                   )}
                 </div>
 

@@ -1,15 +1,15 @@
 
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ComponentType } from 'react'
 import Link from 'next/link'
 import Image from 'next/image'
 import {
   BookOpen,
   List,
+  ListChecks,
   Heart,
   Book,
-  Compass,
   ChevronLeft,
   Bell,
   Headphones,
@@ -17,7 +17,12 @@ import {
   LibraryBig,
   MessageCircle,
   GraduationCap,
-  type LucideIcon,
+  Moon,
+  BarChart3,
+  Trophy,
+  Layers,
+  Presentation,
+  Clock,
 } from 'lucide-react'
 import { useAuth } from '@/context/AuthContext'
 import AppDownloadsCard from '@/components/AppDownloadsCard'
@@ -546,14 +551,14 @@ export default function HomePage() {
 
             <QuickServiceCard
               href="/quiz"
-              icon={List}
+              icon={ListChecks}
               title="أكمل الآية"
               description="اختبر حفظك"
             />
 
             <QuickServiceCard
               href="/wird"
-              icon={Compass}
+              icon={BookOpen}
               title="وردي اليومي"
               description="ختمتي وأيامي المتتالية"
             />
@@ -562,63 +567,63 @@ export default function HomePage() {
 
             <QuickServiceCard
               href="/ramadan"
-              icon={Compass}
+              icon={Moon}
               title="رمضان"
               description="خطة ختمة جزء كل يوم"
             />
 
             <QuickServiceCard
               href="/report"
-              icon={Compass}
+              icon={BarChart3}
               title="تقريري الأسبوعي"
               description="قراءتي آخر ٧ أيام"
             />
 
             <QuickServiceCard
               href="/badges"
-              icon={Compass}
+              icon={Trophy}
               title="إنجازاتي"
               description="شارات القراءة والاستمرار"
             />
 
             <QuickServiceCard
               href="/cards"
-              icon={Compass}
+              icon={Layers}
               title="بطاقات الحفظ"
-              description="متون الأربعينات وملخصات الكتب"
+              description="المتفق عليه والأربعينات وملخصات الكتب"
             />
 
             <QuickServiceCard
               href="/teacher"
-              icon={Compass}
+              icon={Presentation}
               title="وضع المعلّم"
               description="أرسل مهمة حفظ برابط"
             />
 
             <QuickServiceCard
               href="/tasbih"
-              icon={Compass}
+              icon={MisbahaIcon}
               title="المسبحة"
               description="عدّاد التسبيح"
             />
 
             <QuickServiceCard
               href="/tajweed"
-              icon={Compass}
+              icon={TajweedIcon}
               title="القرآن بالتجويد"
               description="ألوان أحكام التجويد"
             />
 
             <QuickServiceCard
               href="/tracker"
-              icon={Compass}
+              icon={MihrabIcon}
               title="متتبع العبادات"
               description="الصلاة والأذكار"
             />
 
             <QuickServiceCard
               href="/prayer"
-              icon={Compass}
+              icon={Clock}
               title="مواقيت الصلاة"
               description="أوقات الصلاة"
             />
@@ -669,9 +674,50 @@ export default function HomePage() {
   )
 }
 
+interface CardIconProps {
+  size?: number
+  strokeWidth?: number
+  className?: string
+}
+
+type CardIcon = ComponentType<CardIconProps>
+
+function MisbahaIcon({ size = 24, className }: CardIconProps) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className={className} aria-hidden="true">
+      <circle cx="5" cy="9" r="1.6" />
+      <circle cx="7.5" cy="5.5" r="1.6" />
+      <circle cx="12" cy="4" r="1.6" />
+      <circle cx="16.5" cy="5.5" r="1.6" />
+      <circle cx="19" cy="9" r="1.6" />
+      <path d="M12 5.6V13" />
+      <circle cx="12" cy="16" r="1.8" />
+      <path d="M12 17.8V21" />
+    </svg>
+  )
+}
+
+function MihrabIcon({ size = 24, className }: CardIconProps) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className={className} aria-hidden="true">
+      <path d="M6 20v-8.5C6 7.5 8.8 4 12 4s6 3.5 6 7.5V20" />
+      <path d="M9.5 20v-6c0-2 1.2-3.5 2.5-3.5s2.5 1.5 2.5 3.5v6" />
+      <path d="M3.5 20h17" />
+    </svg>
+  )
+}
+
+function TajweedIcon({ size = 24, className }: CardIconProps) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" className={className} aria-hidden="true">
+      <text x="12" y="17.5" textAnchor="middle" fontSize="16" fontWeight="700" fill="currentColor">ض</text>
+    </svg>
+  )
+}
+
 interface QuickServiceCardProps {
   href: string
-  icon: LucideIcon
+  icon: CardIcon
   title: string
   description: string
 }
