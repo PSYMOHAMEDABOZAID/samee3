@@ -1,0 +1,7 @@
+# samee3-media-range - serves Samee3's heavy media (adhkar audio, visual backgrounds)
+# and proxies external audio so nothing streams through Vercel.
+# Deploy from this directory: npx wrangler deploy
+name = "samee3-media-range"
+main = "src/index.js"
+compatibility_date = "2026-12-08"
+workers_dev = true
