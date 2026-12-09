@@ -2346,7 +2346,7 @@ export default function VisualAyahsPage() {
         'undefined'
     ) {
       setError(
-        'المتصفح لا يدعم تصدير الفيديو.'
+        'المتصفح لا يدعم تصدير الفيديو. حدّث Safari أو جرّب نسخة أندرويد.'
       )
       return
     }
@@ -2663,7 +2663,7 @@ export default function VisualAyahsPage() {
 
             mediaRecorder.onerror = () => {
               fail(
-                'حدث خطأ أثناء تسجيل MP4.'
+                'حدث خطأ أثناء تسجيل الفيديو.'
               )
             }
 
@@ -2707,8 +2707,13 @@ export default function VisualAyahsPage() {
             try {
               mediaRecorder.start(250)
             } catch {
-              fail('تعذر بدء تسجيل MP4 في هذا المتصفح.')
-              return
+              // Some Safari builds reject a timeslice; retry without one before failing.
+              try {
+                mediaRecorder.start()
+              } catch {
+                fail('تعذر بدء تسجيل الفيديو في هذا المتصفح.')
+                return
+              }
             }
 
             if (prep.stream) {
