@@ -26,6 +26,7 @@ import {
 } from 'lucide-react'
 import { useAuth } from '@/context/AuthContext'
 import AppDownloadsCard from '@/components/AppDownloadsCard'
+import GooglePlayBadge from '@/components/GooglePlayBadge'
 import DarkModeCard from '@/components/DarkModeCard'
 import { APP_BUILD_ID } from '@/lib/app-version'
 import { db } from '@/lib/firebase'
@@ -417,6 +418,24 @@ export default function HomePage() {
             />
           </Link>
         </header>
+
+        <section
+          dir="rtl"
+          aria-label="تحميل تطبيق مصحف سميع من Google Play"
+          className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#d9c39d] bg-white/90 px-4 py-3 shadow-sm"
+        >
+          <div className="min-w-0">
+            <p className="text-sm font-extrabold text-[#194f43]">
+              تطبيق مصحف سميع على أندرويد
+            </p>
+
+            <p className="mt-1 text-[11px] leading-6 text-slate-500">
+              نزّله من Google Play، ويوصلك الورد والأذكار وتنبيهات الصلاة على هاتفك.
+            </p>
+          </div>
+
+          <GooglePlayBadge />
+        </section>
 
         {isOffline && (
           <div

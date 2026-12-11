@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { BellRing, Download, RefreshCw, Share2, Smartphone, BookOpen } from 'lucide-react'
 import { nativeRequest, useAndroidApp } from '@/lib/android-native'
 import { parseAndroidRelease, type AndroidRelease } from '@/lib/android-release'
+import GooglePlayBadge from '@/components/GooglePlayBadge'
 
 export default function AndroidAppCard() {
   const { status } = useAndroidApp()
@@ -51,6 +52,10 @@ export default function AndroidAppCard() {
         : !status ? <span className="flex min-h-11 flex-1 items-center justify-center rounded-xl bg-slate-100 px-3 text-xs font-bold text-slate-500">نسخة التحديث قيد التجهيز</span> : null}
       {status && <Link href="/notifications" className="flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-[#194f43] px-3 py-3 text-sm font-bold text-white"><BellRing size={18} />{status.notificationsAllowed ? 'إعدادات التذكير' : 'تفعيل الإشعارات'}</Link>}
       <button type="button" onClick={() => void share()} className="flex min-h-11 items-center justify-center gap-2 rounded-xl border border-[#d9c39d] bg-white px-4 py-3 text-sm font-bold text-[#194f43]"><Share2 size={17} />مشاركة</button>
+    </div>
+    <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-[#e4d8c1] pt-4">
+      <p className="text-[11px] font-bold leading-6 text-[#194f43]">أو نزّله من Google Play</p>
+      <GooglePlayBadge />
     </div>
     {status && <div className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-xs font-bold text-[#194f43]">
       <button type="button" onClick={() => void nativeRequest('offline').catch((error: Error) => setNotice(error.message))} className="flex min-h-9 items-center gap-1"><BookOpen size={15} />المصحف المحفوظ داخل التطبيق</button>
