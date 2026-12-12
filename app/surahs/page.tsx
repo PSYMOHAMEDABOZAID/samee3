@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { compressZipEntry } from '@/lib/zip'
 import { fetchMushafJson } from '@/lib/quran/mushaf-cache'
+import { extraRecitersForRiwaya } from '@/lib/extra-quran-recitations'
 import { loadReadingLocations, readingReference } from '@/lib/quran/reading-map'
 import { HAFS_JUZ_RANGES } from '@/lib/quran/juz-boundaries'
 import {
@@ -760,6 +761,24 @@ export default function QuranIndexPage() {
       // Keep the collected recording independent from MP3Quran.
       if (riwayaId === 'hafs') {
         nextReciters.unshift(createCollectedReciter())
+      }
+
+      // SAMEE3_EXTRA_RECITATIONS_V1: same extra readers the audio library shows.
+      for (const extra of extraRecitersForRiwaya({ id: REMOTE_READING_IDS[riwayaId], name: localRiwaya.label })) {
+        if (nextReciters.some((item) => item.apiId === extra.id)) continue
+        nextReciters.push({
+          id: `extra-${extra.id}`,
+          apiId: extra.id,
+          label: extra.name,
+          moshaf: {
+            id: extra.moshaf[0].id,
+            name: extra.moshaf[0].name,
+            rewaya_id: REMOTE_READING_IDS[riwayaId],
+            server: extra.moshaf[0].server,
+            surah_total: extra.moshaf[0].surah_total,
+            surah_list: extra.moshaf[0].surah_list,
+          },
+        })
       }
 
       const uniqueReciters = Array.from(
