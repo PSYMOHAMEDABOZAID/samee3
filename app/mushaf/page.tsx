@@ -9,7 +9,7 @@ import {
 import { inspectMushafDownloads as inspectAllMushafCaches, announceMushafDownloadsChanged } from '@/lib/quran/mushaf-downloads'
 import { tafsirReferences } from '@/lib/quran/tafsir-reference'
 import timingReads from '@/data/timing-reads.json'
-import { isExtraRecitationReciter } from '@/lib/extra-quran-recitations'
+import { extraRecitersForRiwaya, isExtraRecitationReciter } from '@/lib/extra-quran-recitations'
 
 import {
   useCallback,
@@ -3500,6 +3500,19 @@ export default function MushafPage() {
           mapped.map((item) => [item.id, item]),
         ).values(),
       )
+
+      // SAMEE3_EXTRA_RECITATIONS_V1: readers outside the MP3Quran catalog.
+      for (const extra of extraRecitersForRiwaya({ id: RIWAYA_REMOTE_IDS[riwayaId], name: RIWAYA_NAMES[riwayaId] })) {
+        if (unique.some((item) => item.apiId === extra.id)) continue
+        unique.push({
+          id: `extra-${extra.id}`,
+          apiId: extra.id,
+          label: extra.name,
+          moshafId: extra.moshaf[0].id,
+          server: extra.moshaf[0].server.replace(/\/$/, ''),
+          surahIds: parseSurahList(extra.moshaf[0].surah_list),
+        })
+      }
 
       // Keep the dedicated collected Mushaf distinct from the MP3Quran Alafasy reciter.
       if (riwayaId === 'hafs') unique.unshift(collectedAlafasyMushafReciter())
