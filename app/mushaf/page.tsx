@@ -5620,7 +5620,7 @@ export default function MushafPage() {
                       {!recitersLoading && reciters.map((item) => (
                         <button key={item.id} type="button" className={selectedReciter?.id === item.id ? 'is-selected' : ''} onClick={() => { setOpenPicker(null); void handleReciterSelect(item.apiId) }}>
                           <span>{item.label}</span>
-                          <small>{timingReads.some((read) => read.id === (item.moshafId || 0)) ? 'يدعم تحديد الآية' : isExtraRecitationReciter(item.apiId) ? 'تلاوة السورة — بدون توقيت آيات' : item.surahIds.length < 114 ? `${arabicNumber(item.surahIds.length)} سورة` : 'تلاوة السورة'}</small>
+                          <small>{timingReads.some((read) => read.id === (item.moshafId || 0)) ? 'يدعم تحديد الآية' : isExtraRecitationReciter(item.apiId) ? 'بدون توقيت آيات' : item.surahIds.length < 114 ? `${arabicNumber(item.surahIds.length)} سورة` : 'تلاوة السورة'}</small>
                         </button>
                       ))}
                     </div>
