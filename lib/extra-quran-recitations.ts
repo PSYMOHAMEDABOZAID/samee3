@@ -69,3 +69,8 @@ export function extraRecitersForRiwaya(riwaya: ExtraRiwaya): ExtraReciter[] {
       }],
     }))
 }
+
+/** True for readers added by this file (they have no MP3Quran ayah timings). */
+export function isExtraRecitationReciter(apiId: number): boolean {
+  return EXTRA_RECORDINGS.some(item => item.id === apiId)
+}
