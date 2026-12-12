@@ -4,6 +4,7 @@ import { collectedAlafasyLibraryReciter } from '@/lib/quran/alafasy-collected'
 import { KHUTBAH_SCHOLARS, libraryAudioSource } from '@/lib/audio-catalog'
 // SAMEE3_ALAFASY_RIWAYAT_V3
 import { alafasyFullMushafsForRiwaya, extendRiwayatWithAlafasy } from '@/lib/alafasy-five-mushafs'
+import { extraRecitersForRiwaya } from '@/lib/extra-quran-recitations'
 import { appAudio, useAppAudio } from '@/lib/app-audio'
 import type { LibraryPlayerItem as PlayerItem } from '@/lib/persistent-player'
 import { addToPlaylist, createPlaylist, deletePlaylist, readPlaylists, recordPlay, removeFromPlaylist, topListened, type ListenEntry, type Playlist } from '@/lib/user-audio-lists'
@@ -1520,6 +1521,10 @@ export default function AudioPage() {
         // SAMEE3_ALAFASY_RIWAYAT_V3: verified recordings only.
         for (const edition of alafasyFullMushafsForRiwaya(activeRiwaya)) {
           if (!nextReciters.some(existing => existing.id === edition.id)) nextReciters.push(edition)
+        }
+        // SAMEE3_EXTRA_RECITATIONS_V1: public recordings outside the MP3Quran catalog.
+        for (const extra of extraRecitersForRiwaya(activeRiwaya)) {
+          if (!nextReciters.some(existing => existing.id === extra.id)) nextReciters.push(extra)
         }
         nextReciters.sort((a, b) => {
           if (a.id === 9000123) return -1
