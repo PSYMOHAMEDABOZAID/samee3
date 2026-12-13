@@ -2,7 +2,7 @@ import { bindings, defineConfig, defineWorker } from "cf/config";
 
 export default defineConfig({
   worker: defineWorker({
-    name: "samee3-vinext-test",
+    name: "samee3",
     entrypoint: "./workers/vinext/index.ts",
     compatibilityDate: "2026-12-13",
     compatibilityFlags: ["nodejs_compat"],
