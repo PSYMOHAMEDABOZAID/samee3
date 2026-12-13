@@ -159,7 +159,6 @@ export async function GET(request: NextRequest) {
     try {
       const response = await fetch(url, {
         method: 'GET',
-        cache: 'force-cache',
         signal: controller.signal,
         headers: {
           Accept: 'image/svg+xml,text/plain;q=0.9,*/*;q=0.8',

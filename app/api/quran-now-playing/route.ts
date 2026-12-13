@@ -124,7 +124,6 @@ async function load(
       headers: {
         Accept: 'application/json',
       },
-      cache: 'force-cache',
       signal: AbortSignal.timeout(10000),
     },
   )
