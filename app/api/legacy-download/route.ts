@@ -26,6 +26,7 @@ const kinds: Record<string, { tag: string; file: string; minBytes: number; title
   windows: { tag: desktopConfig.releaseTag, file: desktopConfig.windows[0].assetName, minBytes: 100_000, title: 'Windows EXE' },
   'mac-arm': { tag: desktopConfig.releaseTag, file: desktopConfig.macos.find((entry) => entry.id === 'apple-silicon')?.assetName || '', minBytes: 100_000, title: 'Mac Apple Silicon' },
   'mac-intel': { tag: desktopConfig.releaseTag, file: desktopConfig.macos.find((entry) => entry.id === 'intel')?.assetName || '', minBytes: 100_000, title: 'Mac Intel' },
+  linux: { tag: desktopConfig.releaseTag, file: 'Samee3-1.1.1.AppImage', minBytes: 10_000_000, title: 'Linux AppImage' },
 }
 
 function escapeHtml(value: string): string {
@@ -75,6 +76,12 @@ export async function GET(request: NextRequest) {
     entry.browser_download_url === expectedUrl
   )
   if (!asset) {
+    // GitHub's unauthenticated API is rate-limited from Cloudflare's shared egress IPs.
+    // The committed manifest only lists assets we published, so fall back to the direct link
+    // instead of failing the download when the check itself cannot run.
+    if (!data) {
+      return NextResponse.redirect(expectedUrl, { status: 302, headers: { 'Cache-Control': 'no-store' } })
+    }
     return errorHtml(`لم أتمكن من التأكد من نشر ملف ${choice.title} حاليًا. يمكنك مراجعة الإصدار الرسمي أو تجربة رابط الملف المباشر.`, releasesPage, 503, expectedUrl)
   }
   return NextResponse.redirect(expectedUrl, { status: 302, headers: { 'Cache-Control': 'no-store' } })
