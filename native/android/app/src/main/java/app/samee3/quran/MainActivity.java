@@ -36,7 +36,14 @@ public final class MainActivity extends Activity {
         reading=preferences.getString("reading","hafs");if(!Arrays.asList(QuranData.IDS).contains(reading))reading="hafs";
         page=Math.max(1,Math.min(604,preferences.getInt("page:"+reading,1)));fontSize=preferences.getFloat("font",30);night=preferences.getBoolean("night",false);awake=preferences.getBoolean("awake",true);
         try{uiFont=Typeface.createFromAsset(getAssets(),"fonts/Tajawal-Regular.ttf");}catch(Exception ignored){}
-        frame();home();main.post(playbackClock);
+        frame();if(LiteMode.lite(this))loadReader();else home();main.post(playbackClock);
+    }
+    @Override public boolean onKeyDown(int keyCode,KeyEvent event){
+        if(screen==1&&!(getCurrentFocus() instanceof Button)){
+            if(keyCode==KeyEvent.KEYCODE_DPAD_RIGHT&&page<604){page++;renderPage();return true;}
+            if(keyCode==KeyEvent.KEYCODE_DPAD_LEFT&&page>1){page--;renderPage();return true;}
+        }
+        return super.onKeyDown(keyCode,event);
     }
     private int dp(float n){return (int)(n*getResources().getDisplayMetrics().density+0.5f);}
     private int foreground(){return night?0xfff4ecd9:0xff24201b;}
@@ -53,7 +60,7 @@ public final class MainActivity extends Activity {
     private void applyAwake(){if(awake&&screen==1)getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);}
     private void text(String value){body.addView(label(value,17));}
     private void home(){clear(0,"القرآن معك دون إنترنت");
-        body.addView(button("فتح تصميم سميع الأساسي",()->web("/")));body.addView(button("إعدادات الإشعارات والتذكيرات",()->web("/notifications")));
+        if(!LiteMode.lite(this)){body.addView(button("فتح تصميم سميع الأساسي",()->web("/")));body.addView(button("إعدادات الإشعارات والتذكيرات",()->web("/notifications")));}
         text("الروايات السبع وصفحات القرآن الـ٦٠٤ موجودة داخل التطبيق. التلاوات تحتاج اتصالًا أول مرة، ويمكن حفظها على جهازك.");
         body.addView(button("متابعة القراءة — صفحة "+page,()->loadReader()));body.addView(button("استماع التلاوات وحفظها",()->audioScreen()));
         body.addView(button("المحتوى الصوتي المحفوظ",this::downloads));body.addView(button("الإعدادات",this::settings));
@@ -68,7 +75,7 @@ public final class MainActivity extends Activity {
     private void renderPage(){
         if(data==null)return;clear(1,data.name);savePage();
         LinearLayout tools=new LinearLayout(this);tools.addView(button("الرواية",()->readingMenu(this::loadReader)),new LinearLayout.LayoutParams(0,-2,1));tools.addView(button("الفهرس",this::indexMenu),new LinearLayout.LayoutParams(0,-2,1));tools.addView(button("الصفحة",this::pageDialog),new LinearLayout.LayoutParams(0,-2,1));tools.addView(button("بحث",this::search),new LinearLayout.LayoutParams(0,-2,1));body.addView(tools);
-        status.setText(data.name+" · صفحة "+page+" من ٦٠٤ · محفوظة داخل التطبيق");pager();
+        status.setText(data.name+" · صفحة "+page+" من ٦٠٤ · بالريموت: يمين/شمال للصفحة، فوق/تحت للأزرار");pager();
         JSONArray verses=data.pages.optJSONArray(page-1);int previous=0;
         for(int i=0;i<verses.length();i++){
             JSONObject verse=verses.optJSONObject(i);int surah=verse.optInt("s"),number=verse.optInt("a");
@@ -103,7 +110,7 @@ public final class MainActivity extends Activity {
     }
     private static boolean contains(JSONArray list,int n){for(int i=0;i<list.length();i++)if(list.optInt(i)==n)return true;return false;}
     private void play(JSONObject reciter,QuranData source){if(Build.VERSION.SDK_INT>=33&&checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS},51);
-        Intent intent=new Intent(this,AudioService.class).setAction(AudioService.PLAY).putExtra("reading",reading).putExtra("readerId",reciter.optString("id")).putExtra("reader",reciter.optString("name")).putExtra("server",reciter.optString("server")).putExtra("surah",selectedSurah).putExtra("surahs",reciter.optJSONArray("surahs").toString());startForegroundService(intent);toast("جارٍ تجهيز التلاوة…");}
+        Intent intent=new Intent(this,AudioService.class).setAction(AudioService.PLAY).putExtra("reading",reading).putExtra("readerId",reciter.optString("id")).putExtra("reader",reciter.optString("name")).putExtra("server",reciter.optString("server")).putExtra("surah",selectedSurah).putExtra("surahs",reciter.optJSONArray("surahs").toString());Compat.startForegroundService(this,intent);toast("جارٍ تجهيز التلاوة…");}
     private void download(JSONObject reciter,int surah,String name){final String id=reading,reader=reciter.optString("id"),server=reciter.optString("server");File file=AudioService.localFile(this,id,reader,surah);if(file.exists()){toast("التلاوة محفوظة بالفعل");return;}if(!IN_FLIGHT_DOWNLOADS.add(file.getPath())){toast("التلاوة قيد التنزيل بالفعل");return;}toast("بدأ تنزيل سورة "+name);status.setText("جارٍ تنزيل سورة "+name+"…");
         FILE_IO.execute(()->{File temp=new File(file.getPath()+".part");try{file.getParentFile().mkdirs();URL url=new URL(server+String.format(Locale.US,"%03d.mp3",surah));if(!AudioService.safeAudioUrl(url))throw new IOException("Unapproved source");HttpURLConnection connection=(HttpURLConnection)url.openConnection();connection.setConnectTimeout(15000);connection.setReadTimeout(20000);connection.setInstanceFollowRedirects(false);int code=connection.getResponseCode();if(code!=200)throw new IOException("HTTP "+code);String mime=connection.getContentType();if(mime!=null&&mime.contains("text/"))throw new IOException("Not audio");try(InputStream in=connection.getInputStream();OutputStream out=new FileOutputStream(temp)){byte[] block=new byte[32768];int n;long count=0;while((n=in.read(block))!=-1){out.write(block,0,n);count+=n;if(count>300L*1024*1024)throw new IOException("Too large");}if(count<1024)throw new IOException("Empty audio");}finally{connection.disconnect();}if(!temp.renameTo(file))throw new IOException("Save failed");main.post(()->{if(isDestroyed())return;status.setText("تم حفظ سورة "+name);toast("اكتمل التنزيل؛ التلاوة متاحة دون إنترنت");});}catch(Exception e){temp.delete();main.post(()->{if(isDestroyed())return;status.setText("تعذر التنزيل. تأكد من الاتصال والمساحة المتاحة.");toast("لم يكتمل تنزيل التلاوة");});}finally{IN_FLIGHT_DOWNLOADS.remove(file.getPath());}});
     }
