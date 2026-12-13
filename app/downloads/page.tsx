@@ -22,6 +22,7 @@ export default function DownloadsPage() {
           <a className="inline-block rounded-xl border border-[#d9c39d] px-4 py-3 text-xs font-bold text-[#194f43]" href="/api/legacy-download?kind=windows">تحميل Windows</a>
           <a className="inline-block rounded-xl border border-[#d9c39d] px-4 py-3 text-xs font-bold text-[#194f43]" href="/api/legacy-download?kind=mac-arm">Mac Apple Silicon</a>
           <a className="inline-block rounded-xl border border-[#d9c39d] px-4 py-3 text-xs font-bold text-[#194f43]" href="/api/legacy-download?kind=mac-intel">Mac Intel</a>
+          <a className="inline-block rounded-xl border border-[#d9c39d] px-4 py-3 text-xs font-bold text-[#194f43]" href="/api/legacy-download?kind=linux">Linux AppImage</a>
           <a className="inline-block rounded-xl border border-[#d9c39d] px-4 py-3 text-xs font-bold text-[#194f43]" href="/legacy/index.html">واجهة الأجهزة القديمة</a>
         </div>
       </section>
