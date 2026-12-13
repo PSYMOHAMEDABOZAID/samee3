@@ -43,7 +43,17 @@ final class LiteMode {
         return 0;
     }
 
+    /** True only in the build made for weak devices (gradle -Psamee3Lite=true). Cheap: one resource read. */
+    static boolean forced(Context context) {
+        try {
+            return context.getResources().getBoolean(R.bool.samee3_lite_build);
+        } catch (Exception ignored) {
+            return false;
+        }
+    }
+
     static boolean lite(Context context) {
+        if (forced(context)) return true;
         return totalRam(context) < TWO_GB || webViewMajor(context) < MIN_WEBVIEW;
     }
 }
