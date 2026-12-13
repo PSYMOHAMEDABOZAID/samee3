@@ -26,7 +26,9 @@
     "test:adhkar-api": "node --test scripts/adhkar-developer-api.test.cjs",
     "test:adhkar-experience": "node --test scripts/adhkar-experience.test.cjs",
     "test:web-push": "node --test scripts/web-push-delivery.test.cjs",
-    "test:adhkar-media": "node --test scripts/adhkar-media-session.test.cjs scripts/adhkar-sdk.test.cjs"
+    "test:adhkar-media": "node --test scripts/adhkar-media-session.test.cjs scripts/adhkar-sdk.test.cjs",
+    "deploy:cf": "opennextjs-cloudflare build && opennextjs-cloudflare deploy",
+    "preview:cf": "opennextjs-cloudflare build && opennextjs-cloudflare preview"
   },
   "dependencies": {
     "@quran.ws/text": "^0.1.0",
@@ -41,6 +43,7 @@
     "web-push": "3.6.7"
   },
   "devDependencies": {
+    "@opennextjs/cloudflare": "^1.21.0",
     "@firebase/rules-unit-testing": "^6.0.0",
     "@types/node": "^20",
     "@types/react": "^19",
