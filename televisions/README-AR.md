@@ -54,3 +54,5 @@ ares-package televisions/webos --outdir tv-output
 تم فحص ملفات الإعداد ومصادر Java، وبُني IPK. اختبار الريموت والصوت والأذان وقيود البطارية والإشعارات على موديل فعلي ما زال مطلوبًا قبل نشر نسخة متجر. لا تتضمن هذه الحزمة APK Release موقعًا بمفتاح ناشر لم تزودنا به.
 
 مراجع الشركات: https://webostv.developer.lge.com/develop/getting-started/web-app-types و https://developer.samsung.com/smarttv/develop/faq/hosted-applications.html .
+
+<!-- rebuild trigger 2026-12-14: domain pmz-app -->
