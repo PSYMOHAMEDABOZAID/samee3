@@ -1,6 +1,9 @@
 name: Build SAMEE3 Android APK
 
 on:
+  push:
+    branches:
+      - domain-pmz-app
   workflow_dispatch:
 
 permissions:
