@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Normal edition: lite mode still switches on by itself on a 1 GB device or an old WebView. -->
+    <bool name="samee3_lite_build">false</bool>
+</resources>
