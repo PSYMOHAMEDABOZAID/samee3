@@ -55,7 +55,7 @@ jobs:
           SAMEE3_KEY_ALIAS: ${{ secrets.SAMEE3_ANDROID_KEY_ALIAS }}
           SAMEE3_KEY_PASSWORD: ${{ secrets.SAMEE3_ANDROID_KEY_PASSWORD }}
         run: |
-          bash native/android/gradlew -p native/android --no-daemon :app:assembleRelease
+          bash native/android/gradlew -p native/android --no-daemon :app:assembleRelease :app:bundleRelease
 
       - name: Verify signature
         run: |
@@ -68,5 +68,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: samee3-apk
-          path: native/android/app/build/outputs/apk/release/*.apk
+          path: |
+            native/android/app/build/outputs/apk/release/*.apk
+            native/android/app/build/outputs/bundle/release/*.aab
           retention-days: 30
