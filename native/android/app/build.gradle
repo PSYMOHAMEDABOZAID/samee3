@@ -1,9 +1,5 @@
 plugins { id 'com.android.application' }
 
-// -Psamee3Lite=true builds the light edition for weak devices: bundled reader and adhkar,
-// no site screens, no notification prompts.
-def samee3Lite = (findProperty('samee3Lite') ?: 'false').toString().toBoolean()
-
 android {
     namespace 'app.samee3.quran'
     compileSdk 35
@@ -14,8 +10,6 @@ android {
         targetSdk 35
         versionCode 3
         versionName '1.1.1'
-        resValue 'bool', 'samee3_lite_build', samee3Lite.toString()
-        if (samee3Lite) versionNameSuffix '-lite'
     }
     sourceSets { main { assets.srcDirs = ['../../shared', 'src/main/assets'] } }
     signingConfigs {
@@ -32,6 +26,13 @@ android {
         release {
             minifyEnabled false
             if (System.getenv('SAMEE3_KEYSTORE_PATH')) signingConfig signingConfigs.release
+        }
+        // Light edition for weak devices. Same package name and same key as the release build,
+        // so it installs over it and keeps the reader position; behaviour comes from
+        // src/lite/res/values/bools.xml.
+        lite {
+            initWith release
+            versionNameSuffix '-lite'
         }
     }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
@@ -60,3 +61,13 @@ def syncAndroidBrand = tasks.register('syncAndroidBrand', Copy) {
     rename { 'app_icon.png' }
 }
 tasks.named('preBuild').configure { dependsOn(syncAndroidBrand) }
+
+// The CI workflow asks only for :app:assembleRelease. The light edition is built alongside it
+// and copied next to the normal APK so both travel in the same uploaded artifact.
+tasks.register('copyLiteApk', Copy) {
+    dependsOn 'assembleLite'
+    from "$buildDir/outputs/apk/lite/app-lite.apk"
+    into "$buildDir/outputs/apk/release"
+    rename { 'Samee3-Lite-1.1.1.apk' }
+}
+tasks.named('assembleRelease').configure { finalizedBy 'copyLiteApk' }
