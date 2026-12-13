@@ -28,16 +28,22 @@ export function parseDownloadConfig(raw: unknown): DownloadConfig {
   return { repository: raw.repository, releaseTag: raw.releaseTag, macos, windows: parseWindowsConfig(raw.windows) }
 }
 export function resolveDownloads(config: DownloadConfig, release: unknown): AppDownloads {
-  const assets = record(release) && release.draft !== true && Array.isArray(release.assets) ? release.assets : []
+  const known = record(release)
+  const assets = known && release.draft !== true && Array.isArray(release.assets) ? release.assets : []
+  // GitHub's public API is rate-limited from Cloudflare's shared egress IPs. When the
+  // release cannot be read at all, trust the committed manifest: assets are always
+  // uploaded before the manifest names them, so a working download is not hidden by a
+  // failed verification call. When a release object is present, matching stays strict.
+  const unverified = !known
   return { windows: config.windows.map(item => {
     const url = `https://github.com/${config.repository}/releases/download/${config.releaseTag}/${item.assetName}`
-    const available = assets.some(asset => record(asset) && asset.name === item.assetName && asset.state === 'uploaded'
+    const available = unverified || assets.some(asset => record(asset) && asset.name === item.assetName && asset.state === 'uploaded'
       && asset.size === item.bytes && asset.browser_download_url === url
       && (asset.digest == null || asset.digest === `sha256:${item.sha256}`))
     return { ...item, available, url: available ? url : null }
   }), macos: config.macos.map((item) => {
     const url = `https://github.com/${config.repository}/releases/download/${config.releaseTag}/${item.assetName}`
-    const available = assets.some((asset) => record(asset) && asset.name === item.assetName && asset.state === 'uploaded'
+    const available = unverified || assets.some((asset) => record(asset) && asset.name === item.assetName && asset.state === 'uploaded'
       && asset.size === item.bytes && asset.browser_download_url === url
       && (asset.digest == null || asset.digest === `sha256:${item.sha256}`))
     return { ...item, available, url: available ? url : null }
