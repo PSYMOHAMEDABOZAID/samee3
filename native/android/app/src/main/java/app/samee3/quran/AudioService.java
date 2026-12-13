@@ -11,6 +11,7 @@ import java.net.URL;
 import java.util.*;
 
 public final class AudioService extends Service {
+    private final AudioManager.OnAudioFocusChangeListener focusListener=change->{if(change==AudioManager.AUDIOFOCUS_GAIN){if(player!=null)player.setVolume(1,1);if(resumeOnFocus&&!userPaused){resumeOnFocus=false;resume();}}else if(change==AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK){if(player!=null)player.setVolume(0.2f,0.2f);}else if(change==AudioManager.AUDIOFOCUS_LOSS_TRANSIENT){resumeOnFocus=ready&&!userPaused;pause(false);}else{resumeOnFocus=false;pause(true);}};
     public static final String PLAY="play",TOGGLE="toggle",PAUSE="pause",STOP="stop",NEXT="next",PREVIOUS="previous",SEEK="seek";
     private static AudioService active;
     private MediaPlayer player;private MediaSession session;private AudioManager audioManager;private AudioFocusRequest focus;
@@ -26,7 +27,7 @@ public final class AudioService extends Service {
     public static int position(){try{return active!=null&&active.ready?active.player.getCurrentPosition():0;}catch(Exception e){return 0;}}
     public static int duration(){try{return active!=null&&active.ready?active.player.getDuration():0;}catch(Exception e){return 0;}}
     @Override public void onCreate(){super.onCreate();active=this;audioManager=(AudioManager)getSystemService(AUDIO_SERVICE);
-        NotificationChannel channel=new NotificationChannel("samee3_playback","تلاوات سميع",NotificationManager.IMPORTANCE_LOW);channel.setDescription("التحكم في التلاوة أثناء قفل الشاشة");((NotificationManager)getSystemService(NOTIFICATION_SERVICE)).createNotificationChannel(channel);
+        Compat.ensureChannel(this,"samee3_playback","تلاوات سميع","التحكم في التلاوة أثناء قفل الشاشة");
         session=new MediaSession(this,"Samee3 Quran");session.setCallback(new MediaSession.Callback(){
             public void onPlay(){resume();}public void onPause(){pause(true);}public void onStop(){shutdown();}public void onSkipToNext(){step(1);}public void onSkipToPrevious(){step(-1);}public void onSeekTo(long position){seek(position);}
         });session.setActive(true);
@@ -56,20 +57,20 @@ public final class AudioService extends Service {
             player.setOnCompletionListener(value->{if(current==sequence)step(1);});player.setOnErrorListener((value,what,extra)->{if(current==sequence)error("تعذر تشغيل التلاوة. تحقق من الاتصال أو اختر التلاوة المحفوظة.");return true;});player.prepareAsync();handler.postDelayed(()->{if(current==sequence&&!ready)error("انتهت مهلة تجهيز التلاوة. تحقق من الاتصال وأعد المحاولة.");},25000);
         }catch(Exception e){error("لم تتوفر التلاوة. تحقق من الاتصال وأعد المحاولة.");}
     }
-    private void resume(){userPaused=false;resumeOnFocus=false;if(!ready||player==null)return;if(audioManager.requestAudioFocus(focus)!=AudioManager.AUDIOFOCUS_REQUEST_GRANTED)return;try{player.start();publish();}catch(Exception e){error("تعذر متابعة التلاوة.");}}
+    private void resume(){userPaused=false;resumeOnFocus=false;if(!ready||player==null)return;if(Compat.requestFocus(audioManager,focus,AudioManager.STREAM_MUSIC,focusListener)!=AudioManager.AUDIOFOCUS_REQUEST_GRANTED)return;try{player.start();publish();}catch(Exception e){error("تعذر متابعة التلاوة.");}}
     private void pause(boolean explicit){if(explicit){userPaused=true;resumeOnFocus=false;}if(player!=null&&ready){try{player.pause();publish();}catch(Exception ignored){}}}
     private void seek(long position){if(ready&&player!=null){player.seekTo(Math.max(0,Math.min(position,player.getDuration())),MediaPlayer.SEEK_CLOSEST);publish();}}
     private void step(int direction){int next=0;for(int i=0;i<available.length();i++){int number=available.optInt(i);if(direction>0&&number>surah&&(next==0||number<next))next=number;if(direction<0&&number<surah&&number>next)next=number;}if(next==0){pause(true);return;}surah=next;startForeground(31,notification("تجهيز التلاوة…",false));prepare();}
-    private PendingIntent command(String action,int code){return PendingIntent.getService(this,code,new Intent(this,AudioService.class).setAction(action),PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);}
+    private PendingIntent command(String action,int code){return PendingIntent.getService(this,code,new Intent(this,AudioService.class).setAction(action),PendingIntent.FLAG_UPDATE_CURRENT|Compat.IMMUTABLE);}
     private Notification notification(String line,boolean playing){
-        PendingIntent open=PendingIntent.getActivity(this,0,new Intent(this,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
-        return new Notification.Builder(this,"samee3_playback").setSmallIcon(android.R.drawable.ic_media_play).setContentTitle(data==null?"مصحف سميع":"سورة "+data.surahName(surah)).setContentText(line).setContentIntent(open).setVisibility(Notification.VISIBILITY_PUBLIC).setOnlyAlertOnce(true).setOngoing(playing).setDeleteIntent(command(STOP,5))
+        PendingIntent open=PendingIntent.getActivity(this,0,new Intent(this,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),PendingIntent.FLAG_UPDATE_CURRENT|Compat.IMMUTABLE);
+        return Compat.builder(this,"samee3_playback").setSmallIcon(android.R.drawable.ic_media_play).setContentTitle(data==null?"مصحف سميع":"سورة "+data.surahName(surah)).setContentText(line).setContentIntent(open).setVisibility(Notification.VISIBILITY_PUBLIC).setOnlyAlertOnce(true).setOngoing(playing).setDeleteIntent(command(STOP,5))
             .addAction(android.R.drawable.ic_media_previous,"السابقة",command(PREVIOUS,1)).addAction(playing?android.R.drawable.ic_media_pause:android.R.drawable.ic_media_play,playing?"إيقاف مؤقت":"متابعة",command(TOGGLE,2)).addAction(android.R.drawable.ic_media_next,"التالية",command(NEXT,3)).addAction(android.R.drawable.ic_menu_close_clear_cancel,"إيقاف",command(STOP,4))
             .setStyle(new Notification.MediaStyle().setMediaSession(session.getSessionToken()).setShowActionsInCompactView(0,1,2)).build();
     }
     private void publish(){if(!ready||player==null)return;boolean playing=player.isPlaying();long actions=PlaybackState.ACTION_PLAY|PlaybackState.ACTION_PAUSE|PlaybackState.ACTION_STOP|PlaybackState.ACTION_SEEK_TO|PlaybackState.ACTION_SKIP_TO_NEXT|PlaybackState.ACTION_SKIP_TO_PREVIOUS;session.setPlaybackState(new PlaybackState.Builder().setActions(actions).setState(playing?PlaybackState.STATE_PLAYING:PlaybackState.STATE_PAUSED,position(),playing?1:0).build());((NotificationManager)getSystemService(NOTIFICATION_SERVICE)).notify(31,notification(readerName,playing));}
     private void error(String message){android.widget.Toast.makeText(this,message,android.widget.Toast.LENGTH_LONG).show();shutdown();}
-    private void shutdown(){sequence++;handler.removeCallbacksAndMessages(null);if(player!=null){player.release();player=null;}ready=false;audioManager.abandonAudioFocusRequest(focus);session.setActive(false);stopForeground(STOP_FOREGROUND_REMOVE);stopSelf();}
-    @Override public void onDestroy(){if(active==this)active=null;handler.removeCallbacksAndMessages(null);if(player!=null)player.release();audioManager.abandonAudioFocusRequest(focus);session.release();super.onDestroy();}
+    private void shutdown(){sequence++;handler.removeCallbacksAndMessages(null);if(player!=null){player.release();player=null;}ready=false;Compat.abandonFocus(audioManager,focus,focusListener);session.setActive(false);Compat.stopForeground(this, true);stopSelf();}
+    @Override public void onDestroy(){if(active==this)active=null;handler.removeCallbacksAndMessages(null);if(player!=null)player.release();Compat.abandonFocus(audioManager,focus,focusListener);session.release();super.onDestroy();}
     @Override public IBinder onBind(Intent intent){return null;}
 }

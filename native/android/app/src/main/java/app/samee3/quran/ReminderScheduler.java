@@ -16,13 +16,13 @@ public final class ReminderScheduler {
     private ReminderScheduler() {}
 
     public static boolean allowed(Context context) {
-        NotificationManager manager = context.getSystemService(NotificationManager.class);
+        NotificationManager manager = Compat.sys(context, NotificationManager.class, Context.NOTIFICATION_SERVICE);
         return manager != null && manager.areNotificationsEnabled()
                 && (Build.VERSION.SDK_INT < 33 || context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED);
     }
 
     public static boolean exactAllowed(Context context) {
-        AlarmManager manager = context.getSystemService(AlarmManager.class);
+        AlarmManager manager = Compat.sys(context, AlarmManager.class, Context.ALARM_SERVICE);
         return manager != null && (Build.VERSION.SDK_INT < 31 || manager.canScheduleExactAlarms());
     }
 
@@ -42,11 +42,11 @@ public final class ReminderScheduler {
         if (code < 0) throw new IllegalArgumentException("Unknown category");
         return PendingIntent.getBroadcast(context, 300 + code,
                 new Intent(context, ReminderReceiver.class).setAction(ACTION).setData(android.net.Uri.parse("samee3://reminder/" + key)).putExtra("key", key).putExtra("at", at).putExtra("exact", Arrays.asList(ReminderSettings.PRAYERS).contains(key) && exactAllowed(context)),
-                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+                PendingIntent.FLAG_UPDATE_CURRENT | Compat.IMMUTABLE);
     }
 
     public static synchronized void schedule(Context context, String key, long now) {
-        AlarmManager alarms = context.getSystemService(AlarmManager.class);
+        AlarmManager alarms = Compat.sys(context, AlarmManager.class, Context.ALARM_SERVICE);
         if (alarms == null) return;
         PendingIntent intent = pending(context, key, 0);
         alarms.cancel(intent);

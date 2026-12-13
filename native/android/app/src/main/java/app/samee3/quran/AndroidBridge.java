@@ -98,7 +98,7 @@ final class AndroidBridge {
             case "adhanPreview":
                 String previewVoice = request.getJSONObject("payload").optString("id");
                 if (!AdhanFiles.validId(host, previewVoice)) { reply(id, null, "الصوت غير موجود في المكتبة."); break; }
-                host.startForegroundService(new Intent(host, AdhanService.class).setAction(AdhanService.PREVIEW).putExtra("voice", previewVoice));
+                Compat.startForegroundService(host, new Intent(host, AdhanService.class).setAction(AdhanService.PREVIEW).putExtra("voice", previewVoice));
                 reply(id, status(), null); break;
             case "adhanStop": AdhanService.stop(host); reply(id, status(), null); break;
             case "share":
