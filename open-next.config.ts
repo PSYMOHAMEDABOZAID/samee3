@@ -1,7 +1,5 @@
 // OpenNext Cloudflare configuration (explicit defaults, no adapter import so
 // `next build` type-checks without @opennextjs/cloudflare installed).
-// middleware.external is false so the middleware is bundled into the main
-// Worker instead of being deployed as a separate service.
 export default {
   default: {
     override: {
@@ -15,7 +13,7 @@ export default {
   },
   edgeExternals: ["node:crypto"],
   middleware: {
-    external: false,
+    external: true,
     override: {
       wrapper: "cloudflare-edge",
       converter: "edge",
