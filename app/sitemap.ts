@@ -1,6 +1,6 @@
 import type { MetadataRoute } from 'next'
 
-const BASE = 'https://samee3.psymohamedabozaid.workers.dev'
+const BASE = process.env.SAMEE3_PUBLIC_ORIGIN || 'https://samee3.pmz-app.workers.dev'
 
 const PATHS: Array<{ path: string; priority: number; changeFrequency: 'daily' | 'weekly' | 'monthly' }> = [
   { path: '', priority: 1, changeFrequency: 'daily' },
