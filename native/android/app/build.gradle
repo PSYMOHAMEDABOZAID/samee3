@@ -70,4 +70,10 @@ tasks.register('copyLiteApk', Copy) {
     into "$buildDir/outputs/apk/release"
     rename { 'Samee3-Lite-1.1.1.apk' }
 }
-tasks.named('assembleRelease').configure { finalizedBy 'copyLiteApk' }
+// AGP creates the variant tasks during evaluation, so wire this afterwards.
+afterEvaluate {
+    tasks.named('assembleRelease').configure {
+        dependsOn 'assembleLite'
+        finalizedBy 'copyLiteApk'
+    }
+}
