@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - main
+      - domain-pmz-app
     paths:
       - 'televisions/**'
       - 'native/android/**'
