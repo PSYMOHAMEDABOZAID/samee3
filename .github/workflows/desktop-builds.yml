@@ -60,13 +60,13 @@ jobs:
         with:
           node-version: '24'
       - name: Build app bundle
-        working-directory: native/macos
+        working-directory: windows
         run: |
           set -euo pipefail
           npm version "$APP_VERSION" --no-git-tag-version --allow-same-version
           npm ci
           test -d node_modules/electron/dist/Electron.app
-          OUT="$PWD/dist"
+          OUT="$PWD/dist-mac"
           APP="$OUT/Samee3.app"
           mkdir -p "$OUT"
           rm -rf "$APP"
@@ -93,7 +93,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: samee3-mac-${{ matrix.arch }}
-          path: native/macos/dist/*.zip
+          path: windows/dist-mac/*.zip
           if-no-files-found: error
 
   linux:
