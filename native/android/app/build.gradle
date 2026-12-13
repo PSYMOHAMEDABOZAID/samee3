@@ -1,5 +1,9 @@
 plugins { id 'com.android.application' }
 
+// -Psamee3Lite=true builds the light edition for weak devices: bundled reader and adhkar,
+// no site screens, no notification prompts.
+def samee3Lite = (findProperty('samee3Lite') ?: 'false').toString().toBoolean()
+
 android {
     namespace 'app.samee3.quran'
     compileSdk 35
@@ -10,6 +14,8 @@ android {
         targetSdk 35
         versionCode 3
         versionName '1.1.1'
+        resValue 'bool', 'samee3_lite_build', samee3Lite.toString()
+        if (samee3Lite) versionNameSuffix '-lite'
     }
     sourceSets { main { assets.srcDirs = ['../../shared', 'src/main/assets'] } }
     signingConfigs {
