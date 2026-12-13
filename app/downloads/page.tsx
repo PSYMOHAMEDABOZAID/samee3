@@ -18,6 +18,7 @@ export default function DownloadsPage() {
         <div className="flex flex-wrap gap-2">
           <a className="inline-block rounded-xl bg-[#194f43] px-4 py-3 text-xs font-bold text-white" href="/api/legacy-download?kind=tv">تحميل Android TV APK</a>
           <a className="inline-block rounded-xl border border-[#d9c39d] px-4 py-3 text-xs font-bold text-[#194f43]" href="/api/legacy-download?kind=android">تحميل أندرويد</a>
+          <a className="inline-block rounded-xl border border-[#d9c39d] px-4 py-3 text-xs font-bold text-[#194f43]" href="/api/legacy-download?kind=android-lite">نسخة خفيفة للأجهزة الضعيفة</a>
           <a className="inline-block rounded-xl border border-[#d9c39d] px-4 py-3 text-xs font-bold text-[#194f43]" href="/api/legacy-download?kind=webos">تحميل LG webOS</a>
           <a className="inline-block rounded-xl border border-[#d9c39d] px-4 py-3 text-xs font-bold text-[#194f43]" href="/api/legacy-download?kind=windows">تحميل Windows</a>
           <a className="inline-block rounded-xl border border-[#d9c39d] px-4 py-3 text-xs font-bold text-[#194f43]" href="/api/legacy-download?kind=mac-arm">Mac Apple Silicon</a>
@@ -25,6 +26,7 @@ export default function DownloadsPage() {
           <a className="inline-block rounded-xl border border-[#d9c39d] px-4 py-3 text-xs font-bold text-[#194f43]" href="/api/legacy-download?kind=linux">Linux AppImage</a>
           <a className="inline-block rounded-xl border border-[#d9c39d] px-4 py-3 text-xs font-bold text-[#194f43]" href="/legacy/index.html">واجهة الأجهزة القديمة</a>
         </div>
+        <p className="mt-3 text-xs leading-7 text-slate-600">نسخة خفيفة للأجهزة الضعيفة (Samee3-Lite-1.1.1.apk): تفتح المصحف والأذكار من داخل الجهاز مباشرة، بلا إشعارات ولا شاشات موقع، للأجهزة بذاكرة ١ جيجابايت والشاشات القديمة.</p>
       </section>
       <AppDownloadsCard detailed />
     </div>
