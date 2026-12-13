@@ -25,6 +25,10 @@ const PATHS: Array<{ path: string; priority: number; changeFrequency: 'daily' | 
   { path: '/developers/adhkar', priority: 0.6, changeFrequency: 'monthly' },
   { path: '/privacy', priority: 0.3, changeFrequency: 'monthly' },
   { path: '/delete-account', priority: 0.3, changeFrequency: 'monthly' },
+  { path: '/visual-ayahs', priority: 0.6, changeFrequency: 'monthly' },
+  { path: '/tarbiyah-iman', priority: 0.6, changeFrequency: 'monthly' },
+  { path: '/cards', priority: 0.5, changeFrequency: 'monthly' },
+  { path: '/audio', priority: 0.7, changeFrequency: 'weekly' },
 ]
 
 export default function sitemap(): MetadataRoute.Sitemap {
