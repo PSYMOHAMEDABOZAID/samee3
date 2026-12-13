@@ -4,6 +4,7 @@
  */
 import { NextRequest, NextResponse } from 'next/server'
 import androidRelease from '@/public/android/release.json'
+import androidLiteRelease from '@/public/android/lite.json'
 import desktopConfig from '@/public/app-downloads.json'
 
 export const dynamic = 'force-dynamic'
@@ -63,6 +64,12 @@ export async function GET(request: NextRequest) {
       return errorHtml('ملف أندرويد لم يُنشر بعد.', '/legacy/index.html')
     }
     return NextResponse.redirect(new URL(androidRelease.apkPath, request.url), { status: 302, headers: { 'Cache-Control': 'no-store' } })
+  }
+  if (kind === 'android-lite') {
+    if (!androidLiteRelease.available || !/^\/android\/[A-Za-z0-9._-]+\.apk$/.test(androidLiteRelease.apkPath)) {
+      return errorHtml('نسخة الأجهزة الضعيفة لم تُنشر بعد.', '/legacy/index.html')
+    }
+    return NextResponse.redirect(new URL(androidLiteRelease.apkPath, request.url), { status: 302, headers: { 'Cache-Control': 'no-store' } })
   }
   const choice = Object.prototype.hasOwnProperty.call(kinds, kind) ? kinds[kind] : undefined
   if (!choice || !choice.file) return errorHtml('نوع الملف المطلوب غير معروف.', '/legacy/index.html', 400)
