@@ -26,7 +26,14 @@ public final class MainActivity extends Activity {
     private final Runnable playbackClock=new Runnable(){public void run(){if(!isDestroyed()&&screen==2&&playerSeek!=null){int total=AudioService.duration();playerSeek.setMax(Math.max(1,total));if(!playerSeek.isPressed())playerSeek.setProgress(AudioService.position());if(total>0)status.setText(clock(AudioService.position())+" / "+clock(total));}main.postDelayed(this,1000);}};
     private String clock(int millis){int seconds=millis/1000;return String.format(Locale.US,"%d:%02d",seconds/60,seconds%60);}
     private Typeface quranTypeface(String font)throws Exception {
-        if(Build.VERSION.SDK_INT>=29){android.graphics.fonts.FontFamily primary=new android.graphics.fonts.FontFamily.Builder(new android.graphics.fonts.Font.Builder(getAssets(),"fonts/"+font).build()).build();android.graphics.fonts.FontFamily fallback=new android.graphics.fonts.FontFamily.Builder(new android.graphics.fonts.Font.Builder(getAssets(),"fonts/AmiriQuran-Regular.ttf").build()).build();return new Typeface.CustomFallbackBuilder(primary).addCustomFallback(fallback).setSystemFallback("serif").build();}
+        if(Build.VERSION.SDK_INT>=29){
+            try{
+                android.graphics.fonts.FontFamily primary=new android.graphics.fonts.FontFamily.Builder(new android.graphics.fonts.Font.Builder(getAssets(),"fonts/"+font).build()).build();
+                android.graphics.fonts.FontFamily fallback=new android.graphics.fonts.FontFamily.Builder(new android.graphics.fonts.Font.Builder(getAssets(),"fonts/AmiriQuran-Regular.ttf").build()).build();
+                return new Typeface.CustomFallbackBuilder(primary).addCustomFallback(fallback).setSystemFallback("serif").build();
+            }catch(Exception composite){/* fall through to the plain asset loader below */}
+        }
+        // Plain loader: never leave the reader without its riwaya font when the composite path fails.
         return Typeface.createFromAsset(getAssets(),"fonts/"+font);
     }
     private static final int GOLD=0xff8a642d,GREEN=0xff194f43,PAPER=0xfffaf8f3;
