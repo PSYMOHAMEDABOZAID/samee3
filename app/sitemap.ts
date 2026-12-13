@@ -1,6 +1,6 @@
 import type { MetadataRoute } from 'next'
 
-const BASE = 'https://samee3.psymohamedabozaid.workers.dev'
+const BASE = 'https://samee3.pmz-app.workers.dev'
 
 const PATHS: Array<{ path: string; priority: number; changeFrequency: 'daily' | 'weekly' | 'monthly' }> = [
   { path: '', priority: 1, changeFrequency: 'daily' },
@@ -18,6 +18,10 @@ const PATHS: Array<{ path: string; priority: number; changeFrequency: 'daily' | 
   { path: '/quiz', priority: 0.5, changeFrequency: 'monthly' },
   { path: '/tajweed', priority: 0.5, changeFrequency: 'monthly' },
   { path: '/tracker', priority: 0.5, changeFrequency: 'monthly' },
+  { path: '/visual-ayahs', priority: 0.6, changeFrequency: 'monthly' },
+  { path: '/tarbiyah-iman', priority: 0.6, changeFrequency: 'monthly' },
+  { path: '/cards', priority: 0.5, changeFrequency: 'monthly' },
+  { path: '/audio', priority: 0.7, changeFrequency: 'weekly' },
   { path: '/badges', priority: 0.4, changeFrequency: 'monthly' },
   { path: '/tv', priority: 0.6, changeFrequency: 'monthly' },
   { path: '/widgets', priority: 0.6, changeFrequency: 'monthly' },

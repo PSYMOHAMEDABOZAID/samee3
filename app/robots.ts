@@ -9,7 +9,7 @@ export default function robots(): MetadataRoute.Robots {
         disallow: ['/api/', '/admin', '/messages', '/profile', '/teacher', '/report', '/auth'],
       },
     ],
-    sitemap: 'https://samee3.psymohamedabozaid.workers.dev/sitemap.xml',
-    host: 'https://samee3.psymohamedabozaid.workers.dev',
+    sitemap: 'https://samee3.pmz-app.workers.dev/sitemap.xml',
+    host: 'https://samee3.pmz-app.workers.dev',
   }
 }

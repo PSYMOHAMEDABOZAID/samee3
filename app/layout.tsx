@@ -36,6 +36,22 @@ export const metadata: Metadata = {
   },
   appleWebApp: { capable: true, statusBarStyle: 'default', title: 'مصحف سميع' },
   formatDetection: { telephone: false },
+  metadataBase: new URL('https://samee3.pmz-app.workers.dev'),
+  alternates: { canonical: './' },
+  openGraph: {
+    type: 'website',
+    siteName: 'مصحف سميع',
+    locale: 'ar_AR',
+    title: 'مصحف سميع — مصحف القرآن الكريم والتلاوات والأذكار',
+    description: 'اقرأ القرآن الكريم بروايات متعددة، واستمع للتلاوات والأذكار، وتابع وردك وحفظك.',
+    images: [{ url: '/icon-512.png', width: 512, height: 512, alt: 'مصحف سميع' }],
+  },
+  twitter: {
+    card: 'summary',
+    title: 'مصحف سميع',
+    description: 'مصحف القرآن الكريم والتلاوات والأذكار ومواقيت الصلاة.',
+    images: ['/icon-512.png'],
+  },
 }
 
 export const viewport: Viewport = {
@@ -55,9 +71,42 @@ const legacyBrowserDetector = `(function(){
   if (!ok) location.replace('/legacy/index.html');
 })();`
 
+const samee3JsonLd = {
+  '@context': 'https://schema.org',
+  '@graph': [
+    {
+      '@type': 'WebSite',
+      '@id': 'https://samee3.pmz-app.workers.dev/#website',
+      name: 'مصحف سميع',
+      alternateName: 'سميع',
+      url: 'https://samee3.pmz-app.workers.dev/',
+      inLanguage: 'ar',
+      description: 'موقع ومنصة سميع القرآنية: المصحف بالروايات، التلاوات، الأذكار، مواقيت الصلاة، الورد والحفظ.',
+      publisher: { '@id': 'https://samee3.pmz-app.workers.dev/#organization' },
+    },
+    {
+      '@type': 'Organization',
+      '@id': 'https://samee3.pmz-app.workers.dev/#organization',
+      name: 'مصحف سميع',
+      url: 'https://samee3.pmz-app.workers.dev/',
+      logo: 'https://samee3.pmz-app.workers.dev/icon-512.png',
+    },
+    {
+      '@type': 'MobileApplication',
+      name: 'مصحف سميع',
+      operatingSystem: 'Android',
+      applicationCategory: 'LifestyleApplication',
+      url: 'https://samee3.pmz-app.workers.dev/downloads',
+      installUrl: 'https://play.google.com/store/apps/details?id=app.samee3.quran',
+      inLanguage: 'ar',
+      offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+    },
+  ],
+}
+
 export default function RootLayout({ children }: Readonly<{ children: ReactNode }>) {
   return <html lang="ar" dir="rtl">
-    <head><script dangerouslySetInnerHTML={{ __html: legacyBrowserDetector }} /><script dangerouslySetInnerHTML={{ __html: "try{if(localStorage.getItem('samee3_dark_v1')==='1')document.documentElement.classList.add('samee3-dark')}catch(e){}" }} /></head>
+    <head><script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(samee3JsonLd) }} /><script dangerouslySetInnerHTML={{ __html: legacyBrowserDetector }} /><script dangerouslySetInnerHTML={{ __html: "try{if(localStorage.getItem('samee3_dark_v1')==='1')document.documentElement.classList.add('samee3-dark')}catch(e){}" }} /></head>
     <body className="min-h-screen antialiased">
       <noscript>
         <div style={{ padding: '16px', textAlign: 'center', background: '#194f43', color: '#fff' }}>
