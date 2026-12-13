@@ -1,0 +1,120 @@
+name: Build SAMEE3 Desktop
+
+on:
+  push:
+    branches:
+      - domain-pmz-app
+    paths:
+      - 'windows/**'
+      - 'native/macos/**'
+      - '.github/workflows/desktop-builds.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  APP_VERSION: '1.1.1'
+
+jobs:
+  windows:
+    name: Windows x64 installer
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Build installer
+        working-directory: windows
+        run: |
+          npm version $env:APP_VERSION --no-git-tag-version --allow-same-version
+          npm ci
+          npm test
+          npm run dist:windows
+      - name: Upload installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: samee3-windows
+          path: windows/dist/*.exe
+          if-no-files-found: error
+
+  mac:
+    name: Mac ${{ matrix.label }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-14
+            arch: arm64
+            label: Apple-Silicon
+          - runner: macos-13
+            arch: x64
+            label: Intel
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Build app bundle
+        working-directory: native/macos
+        run: |
+          set -euo pipefail
+          npm version "$APP_VERSION" --no-git-tag-version --allow-same-version
+          npm ci
+          test -d node_modules/electron/dist/Electron.app
+          OUT="$PWD/dist"
+          APP="$OUT/Samee3.app"
+          mkdir -p "$OUT"
+          rm -rf "$APP"
+          ditto node_modules/electron/dist/Electron.app "$APP"
+          RES="$APP/Contents/Resources"
+          rm -rf "$RES/default_app.asar" "$RES/default_app.asar.unpacked"
+          mkdir -p "$RES/app"
+          for f in main.cjs core.cjs preload.cjs widgets-window.cjs package.json; do
+            if [ -f "$f" ]; then cp "$f" "$RES/app/"; fi
+          done
+          for d in ui data; do
+            if [ -d "$d" ]; then ditto "$d" "$RES/app/$d"; fi
+          done
+          if [ -f ui/app.icns ]; then cp ui/app.icns "$RES/app.icns"; fi
+          P=/usr/libexec/PlistBuddy
+          "$P" -c 'Set :CFBundleIdentifier app.samee3.mac' "$APP/Contents/Info.plist"
+          "$P" -c 'Set :CFBundleName Samee3' "$APP/Contents/Info.plist"
+          "$P" -c 'Set :CFBundleDisplayName مصحف سميع' "$APP/Contents/Info.plist"
+          "$P" -c "Set :CFBundleShortVersionString $APP_VERSION" "$APP/Contents/Info.plist"
+          "$P" -c "Set :CFBundleVersion $(date +%Y%m%d)" "$APP/Contents/Info.plist"
+          codesign --force --deep --sign - "$APP"
+          ditto -c -k --keepParent "$APP" "$OUT/Samee3-Mac-${APP_VERSION}-${{ matrix.label }}.zip"
+      - name: Upload app zip
+        uses: actions/upload-artifact@v4
+        with:
+          name: samee3-mac-${{ matrix.arch }}
+          path: native/macos/dist/*.zip
+          if-no-files-found: error
+
+  linux:
+    name: Linux x64 AppImage
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Build AppImage
+        working-directory: windows
+        run: |
+          npm version "$APP_VERSION" --no-git-tag-version --allow-same-version
+          npm ci
+          npx electron-builder --linux AppImage --x64
+      - name: Upload AppImage
+        uses: actions/upload-artifact@v4
+        with:
+          name: samee3-linux
+          path: windows/dist/*.AppImage
+          if-no-files-found: warn
