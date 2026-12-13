@@ -40,7 +40,7 @@ public class NativeAppTest {
     }
     @Test public void webSectionsDisallowLocalFilesMixedContentAndArbitraryNavigation()throws Exception {
         Intent intent=new Intent(RuntimeEnvironment.getApplication(),WebActivity.class).putExtra("path","//evil.example");var controller=Robolectric.buildActivity(WebActivity.class,intent).setup();WebActivity activity=controller.get();WebView web=field(activity,"web");
-        assertEquals("https://samee3.vercel.app/",web.getUrl());assertFalse(web.getSettings().getAllowFileAccess());assertEquals(WebSettings.MIXED_CONTENT_NEVER_ALLOW,web.getSettings().getMixedContentMode());assertNull(org.robolectric.Shadows.shadowOf(web).getJavascriptInterface("Samee3NativeDownloads"));controller.pause().stop().destroy();
+        assertEquals("https://samee3.pmz-app.workers.dev/",web.getUrl());assertFalse(web.getSettings().getAllowFileAccess());assertEquals(WebSettings.MIXED_CONTENT_NEVER_ALLOW,web.getSettings().getMixedContentMode());assertNull(org.robolectric.Shadows.shadowOf(web).getJavascriptInterface("Samee3NativeDownloads"));controller.pause().stop().destroy();
     }
     @Test public void pausingPendingAudioPreventsLatePlayback()throws Exception {
         org.robolectric.shadows.ShadowMediaPlayer.setMediaInfoProvider(source -> new org.robolectric.shadows.ShadowMediaPlayer.MediaInfo(60000,100));

@@ -1,5 +1,5 @@
 const path = require('node:path')
-const SITE = 'https://samee3.vercel.app'
+const SITE = 'https://samee3.pmz-app.workers.dev'
 const LOCAL = 'samee3://app'
 const PRAYERS = ['Fajr', 'Dhuhr', 'Asr', 'Maghrib', 'Isha']
 const PRAYER_NAMES = ['الفجر', 'الظهر', 'العصر', 'المغرب', 'العشاء']

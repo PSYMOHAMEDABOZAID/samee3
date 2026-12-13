@@ -51,7 +51,7 @@ final class Samee3WidgetTransport {
             + "})(" + JSONObject.quote(token) + ");";
         web.evaluateJavascript(script, result -> {
             if (port != null && !activity.isDestroyed() && web.getUrl() != null && WebActivity.trusted(Uri.parse(web.getUrl()))) {
-                web.postWebMessage(new WebMessage(token, new WebMessagePort[]{ports[1]}), Uri.parse("https://samee3.vercel.app"));
+                web.postWebMessage(new WebMessage(token, new WebMessagePort[]{ports[1]}), Uri.parse("https://samee3.pmz-app.workers.dev"));
             }
         });
     }

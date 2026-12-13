@@ -11,7 +11,7 @@ test('the same push message supports native Safari display and an already-instal
   const payload = webPushPayload({ title: 'حان وقت الورد', body: 'تذكير القرآن', url: '/mushaf?page=4', tag: 'quran' })
   assert.equal(payload.web_push, 8030)
   assert.equal(payload.mutable, false)
-  assert.equal(payload.notification.navigate, 'https://samee3.vercel.app/mushaf?page=4')
+  assert.equal(payload.notification.navigate, 'https://samee3.pmz-app.workers.dev/mushaf?page=4')
   assert.equal(payload.notification.title, payload.title)
   assert.equal(payload.notification.body, payload.body)
   assert.equal(payload.url, '/mushaf?page=4')
@@ -20,8 +20,8 @@ test('the same push message supports native Safari display and an already-instal
 
 test('notification navigation stays on the app origin, including credentials and protocol-relative links', () => {
   const { webPushPayload } = load('lib/server/web-push-payload.ts')
-  for (const url of ['https://evil.test/phish', '//evil.test/phish', 'javascript:alert(1)', 'https://user:pass@samee3.vercel.app/a']) {
-    assert.equal(webPushPayload({ title: 'تذكير', body: '', url, tag: 'x' }).notification.navigate, 'https://samee3.vercel.app/notifications')
+  for (const url of ['https://evil.test/phish', '//evil.test/phish', 'javascript:alert(1)', 'https://user:pass@samee3.pmz-app.workers.dev/a']) {
+    assert.equal(webPushPayload({ title: 'تذكير', body: '', url, tag: 'x' }).notification.navigate, 'https://samee3.pmz-app.workers.dev/notifications')
   }
   const preview = webPushPayload({ title: 'تذكير', body: '', url: '/notifications', tag: 'x' }, 'https://preview.example.com')
   assert.equal(preview.notification.navigate, 'https://preview.example.com/notifications')

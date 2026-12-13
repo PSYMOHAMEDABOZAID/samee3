@@ -94,11 +94,11 @@ public class ReminderTest {
         AndroidActivity activity = controller.get();
         java.lang.reflect.Field field = WebActivity.class.getDeclaredField("web"); field.setAccessible(true);
         WebView web = (WebView) field.get(activity);
-        assertEquals("https://samee3.vercel.app/", web.getUrl()); assertTrue(web.getSettings().getJavaScriptEnabled());
+        assertEquals("https://samee3.pmz-app.workers.dev/", web.getUrl()); assertTrue(web.getSettings().getJavaScriptEnabled());
         assertFalse(web.getSettings().getAllowFileAccess()); assertTrue(activity.originalDesign());
         assertTrue(web.getSettings().getUserAgentString().contains("SAMEE3Android/1.1"));
-        assertTrue(WebActivity.trusted(android.net.Uri.parse("https://samee3.vercel.app/notifications")));
-        assertFalse(WebActivity.trusted(android.net.Uri.parse("https://samee3.vercel.app.evil.example/")));
+        assertTrue(WebActivity.trusted(android.net.Uri.parse("https://samee3.pmz-app.workers.dev/notifications")));
+        assertFalse(WebActivity.trusted(android.net.Uri.parse("https://samee3.pmz-app.workers.dev.evil.example/")));
         controller.pause().stop().destroy();
     }
 

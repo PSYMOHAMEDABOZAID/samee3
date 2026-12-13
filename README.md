@@ -66,7 +66,7 @@ npm audit
 
 ```javascript
 const response = await fetch(
-  'https://samee3.vercel.app/api/adhkar/v1/items' +
+  'https://samee3.pmz-app.workers.dev/api/adhkar/v1/items' +
   '?format=simple&reciter=hamad-al-drehem&category=1&limit=100'
 );
 if (!response.ok) throw new Error('تعذر تحميل الأذكار');

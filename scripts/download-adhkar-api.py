@@ -6,7 +6,7 @@ from urllib.parse import urljoin,urlparse
 from urllib.request import Request,urlopen
 
 def main():
- p=argparse.ArgumentParser(description=__doc__);p.add_argument('--base-url',default='https://samee3.vercel.app');p.add_argument('--reciter',default='hamad-al-drehem');p.add_argument('--all',action='store_true');p.add_argument('--include-variants',action='store_true');p.add_argument('--include-sections',action='store_true');p.add_argument('--output',default='samee3-adhkar-download');args=p.parse_args()
+ p=argparse.ArgumentParser(description=__doc__);p.add_argument('--base-url',default='https://samee3.pmz-app.workers.dev');p.add_argument('--reciter',default='hamad-al-drehem');p.add_argument('--all',action='store_true');p.add_argument('--include-variants',action='store_true');p.add_argument('--include-sections',action='store_true');p.add_argument('--output',default='samee3-adhkar-download');args=p.parse_args()
  base=args.base_url.rstrip('/')+'/';parsed=urlparse(base)
  if parsed.scheme not in {'https','http'} or parsed.username or parsed.password or parsed.query or parsed.fragment:raise ValueError('Use an HTTP(S) site URL without credentials or query')
  with urlopen(Request(urljoin(base,'data/adhkar-audio/v1/catalog.json'),headers={'User-Agent':'SAMEE3-Developer-Downloader/2.0'}),timeout=45) as response:data=json.load(response)

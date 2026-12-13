@@ -41,7 +41,7 @@ const { GET, HEAD } = mod.exports
 const controller = new AbortController()
 function req(url = 'https://quran.tv/tracks/001.mp3', headers = {}, method = 'GET') {
   return { method, headers: new Headers(headers), signal: controller.signal,
-    nextUrl: new URL('https://samee3.vercel.app/api/audio-proxy?url=' + encodeURIComponent(url)) }
+    nextUrl: new URL('https://samee3.pmz-app.workers.dev/api/audio-proxy?url=' + encodeURIComponent(url)) }
 }
 let done = 0
 const check = async (title, action) => { await action(); done++; console.log('PASS', title) }

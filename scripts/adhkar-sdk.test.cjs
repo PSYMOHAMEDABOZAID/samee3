@@ -12,7 +12,7 @@ test('the simple API returns usable absolute audio URLs and per-file timings for
   assert.ok(data.items.length > 0)
   assert.equal(data.access.apiKeyRequired, false)
   for (const item of data.items) {
-    assert.match(item.audioUrl, /^https:\/\/samee3.vercel.app\/audio\/adhkar\/mishary-alafasy\//)
+    assert.match(item.audioUrl, /^https:\/\/samee3.pmz-app.workers.dev\/audio\/adhkar\/mishary-alafasy\//)
     assert.equal(item.startMs, 0); assert.equal(item.endMs, item.durationMs)
     assert.ok(item.text && item.rightsId)
   }
@@ -20,8 +20,8 @@ test('the simple API returns usable absolute audio URLs and per-file timings for
 
 test('absolute audio links use the public site origin rather than a proxy or internal Next.js hostname', () => {
   const { adhkarPublicOrigin, simpleAdhkarAudio } = load('lib/adhkar-developer-api.ts')
-  assert.equal(adhkarPublicOrigin(), 'https://samee3.vercel.app')
-  for (const value of ['javascript:bad', 'https://user:pass@evil.test', 'http://insecure.example']) assert.equal(adhkarPublicOrigin(value), 'https://samee3.vercel.app')
+  assert.equal(adhkarPublicOrigin(), 'https://samee3.pmz-app.workers.dev')
+  for (const value of ['javascript:bad', 'https://user:pass@evil.test', 'http://insecure.example']) assert.equal(adhkarPublicOrigin(value), 'https://samee3.pmz-app.workers.dev')
   const origin = adhkarPublicOrigin('https://my-library.example/app')
   assert.equal(origin, 'https://my-library.example')
   const result = simpleAdhkarAudio(new URLSearchParams({ reciter: 'hamad-al-drehem', limit: '1' }), origin)
@@ -101,8 +101,8 @@ test('copied SDK code defaults to the SAMEE3 service and resolves every timing-f
     return Response.json({ items: [{ url: '/audio/one.mp3' }], variants: [{ url: '/audio/two.mp3' }], sections: [{ url: '/audio/complete.mp3' }] })
   } })
   const data = await api.timings('mishary-alafasy')
-  assert.equal(new URL(requested).origin, 'https://samee3.vercel.app')
-  for (const recording of [...data.items, ...data.variants, ...data.sections]) assert.match(recording.url, /^https:\/\/samee3.vercel.app\/audio\//)
+  assert.equal(new URL(requested).origin, 'https://samee3.pmz-app.workers.dev')
+  for (const recording of [...data.items, ...data.variants, ...data.sections]) assert.match(recording.url, /^https:\/\/samee3.pmz-app.workers.dev\/audio\//)
 })
 
 test('SDK preserves cancellation during body parsing and rejects broken pagination instead of looping', async () => {

@@ -30,8 +30,8 @@ public class AdhanTest {
             assertTrue(AdhanFiles.safeUrl(voice.getString("sourceUrl"), catalog.getString("sourceCommit")));
         }
         assertEquals(20, ordinary); assertEquals(1, fajr);
-        assertFalse(AdhanFiles.safeUrl("https://samee3.vercel.app.evil.example/file.mp3", catalog.getString("sourceCommit")));
-        assertFalse(AdhanFiles.safeUrl("http://samee3.vercel.app/android/adhan/ali-mulla.mp3", catalog.getString("sourceCommit")));
+        assertFalse(AdhanFiles.safeUrl("https://samee3.pmz-app.workers.dev.evil.example/file.mp3", catalog.getString("sourceCommit")));
+        assertFalse(AdhanFiles.safeUrl("http://samee3.pmz-app.workers.dev/android/adhan/ali-mulla.mp3", catalog.getString("sourceCommit")));
         assertFalse(AdhanFiles.validId(context, "../../private"));
     }
 

@@ -92,7 +92,7 @@ public final class AdhanFiles {
         try {
             URI uri = new URI(address);
             if (!"https".equals(uri.getScheme()) || uri.getUserInfo() != null || (uri.getPort() != -1 && uri.getPort() != 443) || uri.getFragment() != null || uri.getQuery() != null) return false;
-            return ("samee3.vercel.app".equals(uri.getHost()) && uri.getPath().matches("/android/adhan/[a-z0-9-]+\\.mp3"))
+            return ("samee3.pmz-app.workers.dev".equals(uri.getHost()) && uri.getPath().matches("/android/adhan/[a-z0-9-]+\\.mp3"))
                     || ("raw.githubusercontent.com".equals(uri.getHost()) && commit.matches("[a-f0-9]{40}") && uri.getPath().startsWith("/Kiwifu/adhan-mp3/" + commit + "/") && uri.getPath().endsWith(".mp3"));
         } catch (Exception ignored) { return false; }
     }

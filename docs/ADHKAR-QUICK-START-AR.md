@@ -1,12 +1,12 @@
 # استدعاء أذكار سميع مجانًا
 
-عنوان الخدمة: `https://samee3.vercel.app`. لا تحتاج إنشاء حساب، ولا مفتاح API. طلبات JSON والصوتيات وSDK تسمح بالاستدعاء من نطاقات أخرى. الخدمة متاحة للمطورين مباشرة؛ لا يلزم عرض رابطها في قائمة الأذكار للمستخدمين.
+عنوان الخدمة: `https://samee3.pmz-app.workers.dev`. لا تحتاج إنشاء حساب، ولا مفتاح API. طلبات JSON والصوتيات وSDK تسمح بالاستدعاء من نطاقات أخرى. الخدمة متاحة للمطورين مباشرة؛ لا يلزم عرض رابطها في قائمة الأذكار للمستخدمين.
 
 ## طلب واحد للنص والصوت والتوقيتات
 
 ```javascript
 const response = await fetch(
-  'https://samee3.vercel.app/api/adhkar/v1/items' +
+  'https://samee3.pmz-app.workers.dev/api/adhkar/v1/items' +
   '?format=simple&reciter=hamad-al-drehem&category=1&limit=100'
 );
 if (!response.ok) throw new Error('تعذر تحميل الأذكار');
@@ -42,7 +42,7 @@ console.log(data.items[0]);
 
 ```javascript
 import { Samee3Adhkar } from
-  'https://samee3.vercel.app/adhkar-sdk/v1/index.js';
+  'https://samee3.pmz-app.workers.dev/adhkar-sdk/v1/index.js';
 
 const api = new Samee3Adhkar();
 const { items } = await api.items({
@@ -65,7 +65,7 @@ for await (const item of api.allItems({ reciter: 'hamad-al-drehem' })) {
 
 ```javascript
 const response = await fetch(
-  'https://samee3.vercel.app/api/adhkar/v1/sections/mishary-alafasy%3A104/timings'
+  'https://samee3.pmz-app.workers.dev/api/adhkar/v1/sections/mishary-alafasy%3A104/timings'
 );
 const { recording, items } = await response.json();
 // recording.url: الملف الكامل، ويُحل إلى النطاق عند استخدامه مباشرة.
@@ -82,7 +82,7 @@ const { recording, items } = await response.json();
 
 ## روابط جاهزة
 
-- [الدليل والأمثلة](https://samee3.vercel.app/developers/adhkar)
-- [مثال HTML يعمل مباشرة](https://samee3.vercel.app/adhkar-sdk/v1/example.html)
-- [SDK](https://samee3.vercel.app/adhkar-sdk/v1/index.js)
-- [وصف OpenAPI](https://samee3.vercel.app/data/adhkar-audio/v1/openapi.json)
+- [الدليل والأمثلة](https://samee3.pmz-app.workers.dev/developers/adhkar)
+- [مثال HTML يعمل مباشرة](https://samee3.pmz-app.workers.dev/adhkar-sdk/v1/example.html)
+- [SDK](https://samee3.pmz-app.workers.dev/adhkar-sdk/v1/index.js)
+- [وصف OpenAPI](https://samee3.pmz-app.workers.dev/data/adhkar-audio/v1/openapi.json)

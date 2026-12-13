@@ -6,7 +6,7 @@ if (process.isMainFrame && location.protocol === 'samee3:' && location.host === 
     onAudio(callback) { const listener = (_event, state) => callback(state); ipcRenderer.on('samee3:audio', listener); return () => ipcRenderer.removeListener('samee3:audio', listener) },
   })
 }
-if (process.isMainFrame && location.origin === 'https://samee3.vercel.app') {
+if (process.isMainFrame && location.origin === 'https://samee3.pmz-app.workers.dev') {
   document.addEventListener('click', event => {
     const anchor = event.target instanceof Element ? event.target.closest('a[href]') : null
     if (!anchor) return

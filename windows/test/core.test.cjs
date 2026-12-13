@@ -10,7 +10,7 @@ const valid = patch => C.settings({ ...C.DEFAULTS, ...patch }, voices.map(v => v
 
 test('remote and local URL checks reject protocol confusion, credentials and lookalike hosts', () => {
   assert(C.websiteURL(C.SITE + '/mushaf'))
-  for (const url of ['file:///etc/passwd','javascript:alert(1)','http://samee3.vercel.app','https://samee3.vercel.app.evil.test/','https://user@samee3.vercel.app/']) assert.equal(C.websiteURL(url), false, url)
+  for (const url of ['file:///etc/passwd','javascript:alert(1)','http://samee3.pmz-app.workers.dev','https://samee3.pmz-app.workers.dev.evil.test/','https://user@samee3.pmz-app.workers.dev/']) assert.equal(C.websiteURL(url), false, url)
   assert(C.localURL('samee3://app/ui/reader.html'))
   assert.equal(C.localURL('samee3://other/ui/reader.html'), false)
 })

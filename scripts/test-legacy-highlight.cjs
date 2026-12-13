@@ -63,7 +63,7 @@ function browserScenario({ timings = [], initial = 2, timingUrl = '/api/alafasy-
 }
 async function main() {
   const route = loadRoute()
-  const base = 'https://samee3.vercel.app/api/legacy-quran?page=2&riwaya=hafs'
+  const base = 'https://samee3.pmz-app.workers.dev/api/legacy-quran?page=2&riwaya=hafs'
   const result = await route.GET(new NextRequest(base))
   assert.equal(result.status, 200)
   const html = await result.text()
