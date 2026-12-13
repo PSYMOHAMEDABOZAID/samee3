@@ -26,6 +26,7 @@ const kinds: Record<string, { tag: string; file: string; minBytes: number; title
   windows: { tag: desktopConfig.releaseTag, file: desktopConfig.windows[0].assetName, minBytes: 100_000, title: 'Windows EXE' },
   'mac-arm': { tag: desktopConfig.releaseTag, file: desktopConfig.macos.find((entry) => entry.id === 'apple-silicon')?.assetName || '', minBytes: 100_000, title: 'Mac Apple Silicon' },
   'mac-intel': { tag: desktopConfig.releaseTag, file: desktopConfig.macos.find((entry) => entry.id === 'intel')?.assetName || '', minBytes: 100_000, title: 'Mac Intel' },
+  linux: { tag: desktopConfig.releaseTag, file: 'Samee3-1.1.1.AppImage', minBytes: 10_000_000, title: 'Linux AppImage' },
 }
 
 function escapeHtml(value: string): string {
