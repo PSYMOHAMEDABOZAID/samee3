@@ -63,12 +63,17 @@ def syncAndroidBrand = tasks.register('syncAndroidBrand', Copy) {
 tasks.named('preBuild').configure { dependsOn(syncAndroidBrand) }
 
 // The CI workflow asks only for :app:assembleRelease. The light edition is built alongside it
-// and copied next to the normal APK so both travel in the same uploaded artifact.
-tasks.register('copyLiteApk', Copy) {
+// and dropped next to the normal APK so both travel in the same uploaded artifact.
+// The copy task declares no output directory: the release apk folder belongs to AGP.
+tasks.register('copyLiteApk') {
     dependsOn 'assembleLite'
-    from "$buildDir/outputs/apk/lite/app-lite.apk"
-    into "$buildDir/outputs/apk/release"
-    rename { 'Samee3-Lite-1.1.1.apk' }
+    doLast {
+        copy {
+            from "$buildDir/outputs/apk/lite/app-lite.apk"
+            into "$buildDir/outputs/apk/release"
+            rename { 'Samee3-Lite-1.1.1.apk' }
+        }
+    }
 }
 // AGP creates the variant tasks during evaluation, so wire this afterwards.
 afterEvaluate {
