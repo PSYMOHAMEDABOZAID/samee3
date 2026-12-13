@@ -1,12 +1,12 @@
 {
   "available": true,
-  "versionCode": 2,
-  "versionName": "1.1.0",
+  "versionCode": 3,
+  "versionName": "1.1.1",
   "minSdk": 26,
-  "apkPath": "/android/Samee3-1.1.0.apk",
-  "sha256": "c6f75d321101bd4f83dab6b890be32fdd57d76c6be9350cc172b483ded891e80",
-  "bytes": 4853021,
-  "certificateSha256": "e828d46ddaf544e98c5f592373f6d1b4451cfe3ed1f19415043f19b12b598582",
+  "apkPath": "/android/Samee3-1.1.1.apk",
+  "sha256": "7ef1314a4cbfa53a86876ef463a35389cb837e58c656dc77dd028c616c2c6990",
+  "bytes": 4868261,
+  "certificateSha256": "7be5ccea9a720edb7368ff497e78e28bd79f0a81e59a3206e0ccc195765984fa",
   "notes": [
     "تصميم سميع الأساسي مع قارئ محلي دون إنترنت",
     "تذكيرات القرآن والأذكار والحديث وتنبيهات الصلاة",
