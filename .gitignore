@@ -69,3 +69,6 @@ private-signing/
 
 # Cloudflare local build state
 .wrangler/
+/dist/
+.vinext/
+.cloudflare/
