@@ -75,6 +75,12 @@ export async function GET(request: NextRequest) {
     entry.browser_download_url === expectedUrl
   )
   if (!asset) {
+    // GitHub's unauthenticated API is rate-limited from Cloudflare's shared egress IPs.
+    // The committed manifest only lists assets we published, so fall back to the direct link
+    // instead of failing the download when the check itself cannot run.
+    if (!data) {
+      return NextResponse.redirect(expectedUrl, { status: 302, headers: { 'Cache-Control': 'no-store' } })
+    }
     return errorHtml(`لم أتمكن من التأكد من نشر ملف ${choice.title} حاليًا. يمكنك مراجعة الإصدار الرسمي أو تجربة رابط الملف المباشر.`, releasesPage, 503, expectedUrl)
   }
   return NextResponse.redirect(expectedUrl, { status: 302, headers: { 'Cache-Control': 'no-store' } })
