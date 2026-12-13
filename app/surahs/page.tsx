@@ -29,7 +29,7 @@ import {
   X,
 } from 'lucide-react'
 
-const LOGO_URL = '/logo.png'
+const LOGO_URL = '/icon-512.png'
 
 const surahsList = [
 { id: 1, name: 'الفاتحة', type: 'مكية', ayahs: 7, startPage: 1 },
