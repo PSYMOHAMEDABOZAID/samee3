@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Light edition (build type "lite"): always start on the bundled reader and adhkar. -->
+    <bool name="samee3_lite_build">true</bool>
+</resources>
