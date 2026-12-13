@@ -20,8 +20,10 @@ public final class QuranData {
     public static synchronized QuranData load(Context context,String id)throws Exception {
         if(!Arrays.asList(IDS).contains(id))throw new IllegalArgumentException("Unsupported reading");
         if(CACHE.containsKey(id))return CACHE.get(id);
+        // Only the reading on screen is kept: two 604-page trees do not fit a 1 GB TV box.
+        CACHE.clear();
         QuranData value=new QuranData(new JSONObject(read(context.getAssets().open("content/"+id+".json"))));
-        CACHE.put(id,value);while(CACHE.size()>2)CACHE.remove(CACHE.keySet().iterator().next());return value;
+        CACHE.put(id,value);return value;
     }
     public String surahName(int number){return surahs.optJSONObject(number-1).optString("name");}
     public static String read(InputStream input)throws IOException {
