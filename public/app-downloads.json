@@ -22,11 +22,21 @@
   "windows": [
     {
       "id": "x64",
-      "assetName": "Samee3-Windows-1.0.0-x64-Setup.exe",
-      "versionName": "1.0.0",
+      "assetName": "Samee3-Windows-1.1.1-x64-Setup.exe",
+      "versionName": "1.1.1",
       "minimumOS": "10",
-      "bytes": 167372328,
-      "sha256": "34b287da8d552149f8e0043282b35e59d8930d2c7e6a6177ea72a2060f60b124"
+      "bytes": 146374694,
+      "sha256": "72f6821e90ce88ebda1c594fe068770008ff2ced2eaa8c7eaab2b112651614b9"
+    }
+  ],
+  "linux": [
+    {
+      "id": "x64",
+      "assetName": "Samee3-1.1.1.AppImage",
+      "versionName": "1.1.1",
+      "minimumOS": "glibc 2.31",
+      "bytes": 125154343,
+      "sha256": "f1a154be5a142f9f99883e29f05039b64cefeb1294a35cb0db980bcca37dace0"
     }
   ]
 }
