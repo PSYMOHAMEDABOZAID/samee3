@@ -31,8 +31,7 @@ public final class ReminderReceiver extends BroadcastReceiver {
     }
 
     public static void channels(Context context) {
-        if (android.os.Build.VERSION.SDK_INT < 26) return;
-        NotificationManager manager = Compat.sys(context, NotificationManager.class, Context.NOTIFICATION_SERVICE);
+        NotificationManager manager = context.getSystemService(NotificationManager.class);
         NotificationChannel general = new NotificationChannel(GENERAL_CHANNEL, "الورد والأذكار والأحاديث", NotificationManager.IMPORTANCE_DEFAULT);
         general.setDescription("تذكيرات تختار مواعيدها من إعدادات سميع");
         NotificationChannel prayer = new NotificationChannel(PRAYER_CHANNEL, "تنبيهات مواقيت الصلاة", NotificationManager.IMPORTANCE_HIGH);
@@ -91,8 +90,8 @@ public final class ReminderReceiver extends BroadcastReceiver {
         Intent open = (launch == null ? new Intent(context, AndroidActivity.class) : launch).setAction(Intent.ACTION_VIEW)
                 .setData(android.net.Uri.parse("samee3://open/" + id)).putExtra("path", path)
                 .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
-        PendingIntent tap = PendingIntent.getActivity(context, id, open, PendingIntent.FLAG_UPDATE_CURRENT | Compat.IMMUTABLE);
-        Notification.Builder builder = Compat.builder(context, prayer ? (fullAdhan ? FULL_CHANNEL : PRAYER_CHANNEL) : GENERAL_CHANNEL)
+        PendingIntent tap = PendingIntent.getActivity(context, id, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        Notification.Builder builder = new Notification.Builder(context, prayer ? (fullAdhan ? FULL_CHANNEL : PRAYER_CHANNEL) : GENERAL_CHANNEL)
                 .setSmallIcon(R.drawable.ic_notification).setColor(0xff194f43).setContentTitle(test ? "اختبار — " + title : title)
                 .setContentText(body).setStyle(new Notification.BigTextStyle().bigText(body))
                 .setContentIntent(tap).setAutoCancel(true).setOnlyAlertOnce(false)
@@ -100,10 +99,10 @@ public final class ReminderReceiver extends BroadcastReceiver {
                 .setVisibility(Notification.VISIBILITY_PUBLIC).setShowWhen(true);
         if (prayer && ReminderSettings.read(context).optBoolean("fullAdhan", true)) {
             PendingIntent play = PendingIntent.getForegroundService(context, id + 1000,
-                    new Intent(context, AdhanService.class).setAction(AdhanService.PLAY).putExtra("prayer", key), PendingIntent.FLAG_UPDATE_CURRENT | Compat.IMMUTABLE);
+                    new Intent(context, AdhanService.class).setAction(AdhanService.PLAY).putExtra("prayer", key), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
             builder.addAction(new Notification.Action.Builder(null, "تشغيل الأذان", play).build());
         }
         Notification notification = builder.build();
-        try { Compat.sys(context, NotificationManager.class, Context.NOTIFICATION_SERVICE).notify(id, notification); } catch (SecurityException ignored) {}
+        try { context.getSystemService(NotificationManager.class).notify(id, notification); } catch (SecurityException ignored) {}
     }
 }

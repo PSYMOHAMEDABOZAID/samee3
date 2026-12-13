@@ -70,7 +70,7 @@ public final class Samee3Widgets {
             // Route inside the app, not the external browser. Existing WebActivity.openPath validates it.
             Intent open = new Intent(context, AndroidActivity.class).putExtra("path", route)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
-            int flags = PendingIntent.FLAG_UPDATE_CURRENT | Compat.IMMUTABLE;
+            int flags = PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE;
             view.setOnClickPendingIntent(R.id.samee3_widget_root, PendingIntent.getActivity(context, id, open, flags));
             manager.updateAppWidget(id, view);
         }

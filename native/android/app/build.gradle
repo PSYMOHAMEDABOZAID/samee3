@@ -6,7 +6,7 @@ android {
     buildToolsVersion '35.0.0'
     defaultConfig {
         applicationId 'app.samee3.quran'
-        minSdk 21
+        minSdk 26
         targetSdk 35
         versionCode 3
         versionName '1.1.1'
@@ -28,11 +28,7 @@ android {
             if (System.getenv('SAMEE3_KEYSTORE_PATH')) signingConfig signingConfigs.release
         }
     }
-    compileOptions {
-        coreLibraryDesugaringEnabled true
-        sourceCompatibility JavaVersion.VERSION_17
-        targetCompatibility JavaVersion.VERSION_17
-    }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
     testOptions {
         unitTests.includeAndroidResources = true
         unitTests.all {
@@ -45,7 +41,6 @@ android {
 }
 
 dependencies {
-    coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.5'
     testImplementation 'junit:junit:4.13.2'
     testImplementation 'org.robolectric:robolectric:4.14.1'
 }

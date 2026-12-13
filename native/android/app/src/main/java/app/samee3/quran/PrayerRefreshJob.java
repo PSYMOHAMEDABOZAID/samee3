@@ -17,7 +17,7 @@ public final class PrayerRefreshJob extends JobService {
     private Future<?> task;
 
     public static void schedule(Context context) {
-        JobScheduler jobs = Compat.sys(context, JobScheduler.class, Context.JOB_SCHEDULER_SERVICE);
+        JobScheduler jobs = context.getSystemService(JobScheduler.class);
         if (jobs == null) return;
         JSONObject settings = ReminderSettings.read(context);
         if (!settings.optBoolean("prayer") || !settings.has("latitude")) { jobs.cancel(PERIODIC); jobs.cancel(REFRESH); return; }
@@ -29,7 +29,7 @@ public final class PrayerRefreshJob extends JobService {
     }
 
     public static void refresh(Context context) {
-        JobScheduler jobs = Compat.sys(context, JobScheduler.class, Context.JOB_SCHEDULER_SERVICE);
+        JobScheduler jobs = context.getSystemService(JobScheduler.class);
         if (jobs != null) jobs.schedule(new JobInfo.Builder(REFRESH, new ComponentName(context, PrayerRefreshJob.class))
                 .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY).setMinimumLatency(0).setBackoffCriteria(60_000, JobInfo.BACKOFF_POLICY_EXPONENTIAL).build());
     }
