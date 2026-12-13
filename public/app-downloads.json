@@ -4,29 +4,39 @@
   "macos": [
     {
       "id": "apple-silicon",
-      "assetName": "Samee3-Mac-1.0.0-Apple-Silicon.zip",
-      "versionName": "1.0.0",
+      "assetName": "Samee3-Mac-1.1.1-Apple-Silicon.zip",
+      "versionName": "1.1.1",
       "minimumOS": "13.0",
-      "bytes": 152444703,
-      "sha256": "815415170a35c909286dd65053bb95d2569c92f4f339c839ddd1f63924cb7330"
+      "bytes": 144415201,
+      "sha256": "f6cc14278bb1e8ef7106a7ec46dfca52e8e290a13b40e805aa37e0af90d57403"
     },
     {
       "id": "intel",
-      "assetName": "Samee3-Mac-1.0.0-Intel.zip",
-      "versionName": "1.0.0",
+      "assetName": "Samee3-Mac-1.1.1-Intel.zip",
+      "versionName": "1.1.1",
       "minimumOS": "13.0",
-      "bytes": 158516165,
-      "sha256": "a18858d24013ca432e970e9abb8dc99a42fca3f22f5f5e00c844b8f9b7165afb"
+      "bytes": 151616402,
+      "sha256": "76a692dcc118400b2e84568b9986d785f50b0ce6534e1e1e3bdffd7c163bf7cc"
     }
   ],
   "windows": [
     {
       "id": "x64",
-      "assetName": "Samee3-Windows-1.0.0-x64-Setup.exe",
-      "versionName": "1.0.0",
+      "assetName": "Samee3-Windows-1.1.1-x64-Setup.exe",
+      "versionName": "1.1.1",
       "minimumOS": "10",
-      "bytes": 167372328,
-      "sha256": "34b287da8d552149f8e0043282b35e59d8930d2c7e6a6177ea72a2060f60b124"
+      "bytes": 146374694,
+      "sha256": "72f6821e90ce88ebda1c594fe068770008ff2ced2eaa8c7eaab2b112651614b9"
+    }
+  ],
+  "linux": [
+    {
+      "id": "x64",
+      "assetName": "Samee3-1.1.1.AppImage",
+      "versionName": "1.1.1",
+      "minimumOS": "glibc 2.31",
+      "bytes": 125154343,
+      "sha256": "f1a154be5a142f9f99883e29f05039b64cefeb1294a35cb0db980bcca37dace0"
     }
   ]
 }
