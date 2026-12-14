@@ -481,7 +481,15 @@ async function handleGet(request: Request) {
 // Cached at the edge so repeated visits do not invoke the function (and survive a slow source).
 export async function GET(request: Request) {
   const res = await handleGet(request)
-  if (res.status === 200) res.headers.set('Cache-Control', 'public, s-maxage=3600, stale-while-revalidate=86400')
-  else res.headers.set('Cache-Control', 'no-store')
+  // Never edge-cache an empty 200: a rate-limited chunk would stay empty for
+  // an hour and UI retries would keep hitting the cached empty response.
+  let cacheable = res.status === 200
+  if (cacheable) {
+    try {
+      const data = await res.clone().json() as { items?: unknown[]; books?: unknown[] }
+      if (Array.isArray(data.items) && !data.items.length && !data.books?.length) cacheable = false
+    } catch { cacheable = false }
+  }
+  res.headers.set('Cache-Control', cacheable ? 'public, s-maxage=3600, stale-while-revalidate=86400' : 'no-store')
   return res
 }
