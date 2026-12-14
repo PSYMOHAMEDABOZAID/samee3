@@ -53,6 +53,24 @@ function keyBytes(value: string) {
   for (let i = 0; i < bytes.length; i++) result[i] = bytes.charCodeAt(i)
   return result
 }
+async function subscribePush(registration: ServiceWorkerRegistration, publicKey: string) {
+  const bytes = keyBytes(publicKey)
+  // Safari/iOS PWA rejects some BufferSource forms with a bare SyntaxError
+  // ("The string did not match the expected pattern") after a VAPID rotation,
+  // while accepting another form of the same 65-byte key. Try each spec form.
+  const forms: Array<BufferSource | string> = [bytes, bytes.buffer as ArrayBuffer, publicKey]
+  let lastError: unknown
+  for (const applicationServerKey of forms) {
+    try {
+      return await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: applicationServerKey as BufferSource })
+    } catch (error) {
+      lastError = error
+      const existing = await registration.pushManager.getSubscription().catch(() => null)
+      if (existing) return existing
+    }
+  }
+  throw new Error(`تعذر تفعيل اشتراك الإشعارات على هذا الجهاز. أغلق سميع وافتحه من الأيقونة ثم حاول مجددًا.${lastError instanceof Error ? ` (${lastError.name})` : ''}`)
+}
 function readyPushRegistration() {
   return new Promise<ServiceWorkerRegistration>((resolve, reject) => {
     const timer = setTimeout(() => reject(new Error('أعد فتح التطبيق لتجهيز خدمة الإشعارات.')), 15000)
@@ -64,7 +82,7 @@ export async function enableWebPush(settings: WebReminderSettings, publicKey: st
   if (!validPushPublicKey(publicKey)) throw new Error('مفتاح الإشعارات العام غير صالح. يلزم تصحيح إعداد الخادم أولًا.')
   const validated = parseWebSettings(settings)
   // Must be the first asynchronous browser call in the actual button click on iOS.
-  const permission = await Notification.requestPermission()
+  const permission = Notification.permission === 'granted' ? 'granted' : await Notification.requestPermission()
   if (permission !== 'granted') throw new Error('اسمح بإشعارات سميع من إعدادات النظام ثم جرّب مجددًا.')
   const registration = await readyPushRegistration()
   let subscription = await registration.pushManager.getSubscription()
@@ -77,7 +95,7 @@ export async function enableWebPush(settings: WebReminderSettings, publicKey: st
     if (!await subscription.unsubscribe()) throw new Error('تعذر تجديد اشتراك الجهاز. أعد فتح سميع ثم حاول مجددًا.')
     subscription = null
   }
-  subscription = subscription || await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(publicKey) })
+  subscription = subscription || await subscribePush(registration, publicKey)
   const response = await fetch('/api/web-push', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'subscribe', subscription: subscription.toJSON(), settings: validated, token: identity?.token }), signal: timeoutSignal(55000) })
   const data = await response.json()
   if (!response.ok) throw new Error(data.error || 'تعذر تسجيل الاشتراك على الخادم.')
