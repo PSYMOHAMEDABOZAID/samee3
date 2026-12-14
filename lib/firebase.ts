@@ -26,8 +26,12 @@ const app: FirebaseApp =
     ? getApps()[0]
     : initializeApp(firebaseConfig)
 
-const auth: Auth = getAuth(app)
-const db: Firestore = getFirestore(app)
+// Firestore/Auth init triggers protobufjs code generation, which Workers
+// forbids during SSR. Only initialize in the browser; server renders get
+// placeholders and all real usage happens in effects/handlers client-side.
+const isBrowser = typeof window !== 'undefined'
+const auth: Auth = isBrowser ? getAuth(app) : (null as unknown as Auth)
+const db: Firestore = isBrowser ? getFirestore(app) : (null as unknown as Firestore)
 
 // Analytics يعمل في المتصفح فقط
 let analytics: Analytics | null = null
