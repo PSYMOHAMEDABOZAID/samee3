@@ -1,6 +1,3 @@
-import { readFile } from 'node:fs/promises'
-import { join } from 'node:path'
-import { gunzipSync } from 'node:zlib'
 import { NextRequest, NextResponse } from 'next/server'
 
 import {
@@ -100,24 +97,8 @@ async function load(
   mushafId: number,
   surah: number,
 ) {
-  if (riwaya === 'sousi' || riwaya === 'bazzi') {
-    const file = join(
-      process.cwd(),
-      'data',
-      'mushaf',
-      `${riwaya}.text.json.gz`,
-    )
-
-    const bytes = await readFile(file)
-
-    return serialize(
-      JSON.parse(
-        gunzipSync(bytes).toString('utf8'),
-      ),
-      surah,
-    )
-  }
-
+  // All riwayat (incl. sousi/bazzi) load from Quranpedia: Workers have no
+  // filesystem, so the bundled text file branch always failed in production.
   const response = await fetch(
     `https://api.quranpedia.net/v1/mushafs/${mushafId}/${surah}`,
     {
