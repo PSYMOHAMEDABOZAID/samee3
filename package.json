@@ -27,8 +27,8 @@
     "test:adhkar-experience": "node --test scripts/adhkar-experience.test.cjs",
     "test:web-push": "node --test scripts/web-push-delivery.test.cjs",
     "test:adhkar-media": "node --test scripts/adhkar-media-session.test.cjs scripts/adhkar-sdk.test.cjs",
-    "deploy:cf": "opennextjs-cloudflare build && opennextjs-cloudflare deploy",
-    "preview:cf": "opennextjs-cloudflare build && opennextjs-cloudflare preview"
+    "deploy:cf": "npx --yes @opennextjs/cloudflare@1 build && npx --yes @opennextjs/cloudflare@1 deploy",
+    "preview:cf": "npx --yes @opennextjs/cloudflare@1 build && npx --yes @opennextjs/cloudflare@1 preview"
   },
   "dependencies": {
     "@quran.ws/text": "^0.1.0",

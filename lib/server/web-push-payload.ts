@@ -2,7 +2,7 @@ type PushMessage = { title: string; body: string; url: string; tag: string }
 
 /** Native declarative display on newer Safari, with fields for existing workers. */
 export function webPushPayload(event: PushMessage, configuredOrigin?: string) {
-  let origin = 'https://samee3.vercel.app'
+  let origin = 'https://samee3.pmz-app.workers.dev'
   try {
     const value = new URL(configuredOrigin || origin)
     if (value.protocol === 'https:' && !value.username && !value.password && value.origin.length <= 300) origin = value.origin

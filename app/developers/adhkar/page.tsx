@@ -6,7 +6,7 @@ export const metadata = { title: 'للمطورين | مكتبة أذكار سم�
 
 export default function AdhkarDevelopersPage() {
   const data = adhkarAudioCatalog
-  const example = `const base = 'https://samee3.vercel.app';
+  const example = `const base = 'https://samee3.pmz-app.workers.dev';
 const reader = 'mishary-alafasy';
 const result = await fetch(base + '/api/adhkar/v1/items?reciter=' + reader + '&category=1&section=morning');
 const { items } = await result.json();
