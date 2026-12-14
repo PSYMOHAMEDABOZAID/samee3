@@ -246,7 +246,7 @@ export async function GET(request: NextRequest) {
 
 
   const size = index[riwaya][page - 1]
-  const imageUrl = `/api/mushaf-riwaya-image?riwaya=${riwaya}&page=${page}&v=5`
+  const imageUrl = `/api/mushaf-riwaya-image?riwaya=${riwaya}&page=${page}&v=6`
   // Original glyph outlines, with no guessed ayah hit regions. Exact selection is
   // provided by the responsive text view using the riwaya's own ayah metadata.
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size.width} ${size.height}" data-samee3-real-riwaya="true" data-samee3-riwaya="${riwaya}"><image href="${imageUrl.replace(/&/g, '&amp;')}" width="${size.width}" height="${size.height}" /></svg>`

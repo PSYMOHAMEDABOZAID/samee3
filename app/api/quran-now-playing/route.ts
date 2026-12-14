@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { gunzipSync } from 'node:zlib'
 
 import {
   RIWAYAT,
@@ -97,8 +98,21 @@ async function load(
   mushafId: number,
   surah: number,
 ) {
-  // All riwayat (incl. sousi/bazzi) load from Quranpedia: Workers have no
-  // filesystem, so the bundled text file branch always failed in production.
+  // Bazzi/Sousi: bundled KFGQPC text snapshot over HTTPS (see /api/quran —
+  // live Quranpedia Sousi encoding does not match the bundled KFGQPC font).
+  if (riwaya === 'bazzi' || riwaya === 'sousi') {
+    const dataBase = (
+      process.env.SAMEE3_MUSHAF_DATA_BASE ||
+      'https://raw.githubusercontent.com/PSYMOHAMEDABOZAID/samee3/main/data/mushaf'
+    ).replace(/\/+$/, '')
+    const local = await fetch(`${dataBase}/${riwaya}.text.json.gz`, {
+      cache: 'no-store',
+      signal: AbortSignal.timeout(10000),
+    })
+    if (!local.ok) throw new Error(`Local riwaya text HTTP ${local.status}`)
+    const raw = gunzipSync(Buffer.from(await local.arrayBuffer())).toString('utf8')
+    return serialize(JSON.parse(raw), surah)
+  }
   const response = await fetch(
     `https://api.quranpedia.net/v1/mushafs/${mushafId}/${surah}`,
     {

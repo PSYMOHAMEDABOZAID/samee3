@@ -55,6 +55,12 @@ export async function GET(request: NextRequest) {
     const used = Array.from(new Set(svg.match(/g[0-9a-f]{20}/g) || []))
     const definitions = used.map((key) => { if (!shapes[key]) throw new Error('Missing glyph'); return shapes[key] }).join('')
     svg = svg.replace('<defs>', `<defs>${definitions}`)
+    // Approved mushaf writing is black: the source pack colours the words
+    // that differ from Hafs red/blue/magenta, which is not the printed
+    // mushaf. Normalise every coloured fill to the page ink.
+    svg = svg.replace(/fill="(#[0-9a-fA-F]{6})"/g, (match, color: string) =>
+      color.toLowerCase() === '#000000' ? match : 'fill="#111111"',
+    )
     return new NextResponse(svg, { headers: {
       'Content-Type': 'image/svg+xml; charset=utf-8',
       'Cache-Control': 'public, max-age=31536000, s-maxage=31536000, immutable',

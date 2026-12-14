@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { gunzipSync } from 'node:zlib'
 import { juzForAyah, type VerseLocation } from '@/lib/quran/reading-map'
 
 export const runtime = 'nodejs'
@@ -240,10 +241,34 @@ async function fetchMushafFromSource(
   riwaya: RiwayaId,
 ): Promise<QuranpediaMushaf> {
   const mushafId = RIWAYA_MUSHAF_IDS[riwaya]
-  // Sousi/Bazzi text comes from Quranpedia (mushaf 10/5) like every other
-  // riwaya: Cloudflare Workers have no filesystem, so reading the bundled
-  // data/mushaf/*.text.json.gz with readFile always failed there (HTTP 500,
-  // «تعذر تحميل بيانات المصحف») while Hafs worked.
+  // Bazzi/Sousi: serve the bundled KFGQPC text snapshot
+  // (data/mushaf/<riwaya>.text.json.gz) fetched over HTTPS, NOT the live
+  // Quranpedia API. Quranpedia changed its Sousi encoding to codepoints
+  // (U+0861/U+0862/U+0865) that the official KFGQPC Sousi font bundled in
+  // this app does not contain, so the writing rendered with fallback glyphs
+  // and broken marks — not the approved mushaf writing. The snapshot is the
+  // KFGQPC text encoded for the bundled KFGQPC Bazzi/Sousi fonts (verified:
+  // every text character exists in the font cmap). Workers have no
+  // filesystem, so the snapshot is fetched like the page pack.
+  if (riwaya === 'bazzi' || riwaya === 'sousi') {
+    const dataBase = (
+      process.env.SAMEE3_MUSHAF_DATA_BASE ||
+      'https://raw.githubusercontent.com/PSYMOHAMEDABOZAID/samee3/main/data/mushaf'
+    ).replace(/\/+$/, '')
+    const response = await fetch(`${dataBase}/${riwaya}.text.json.gz`, {
+      cache: 'no-store',
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT),
+    })
+    if (!response.ok) {
+      throw new Error(`Local riwaya text HTTP ${response.status}`)
+    }
+    const raw = gunzipSync(Buffer.from(await response.arrayBuffer())).toString('utf8')
+    const data = normalizeMushafPayload(JSON.parse(raw), mushafId)
+    if (!data || !Array.isArray(data.surahs) || !data.surahs.length) {
+      throw new Error(`بيانات المصحف غير صالحة للرواية: ${riwaya}`)
+    }
+    return data
+  }
 
   const controller = new AbortController()
 
