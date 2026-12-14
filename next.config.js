@@ -55,7 +55,8 @@ module.exports = (phase) => {
       return [
         // Library audio never streams through Vercel: the Worker proxies it (allowlisted hosts only).
         { source: '/api/audio-proxy', has: [{ type: 'query', key: 'url', value: '(?<u>.+)' }], destination: mediaHost + '/audio-proxy?u=:u', permanent: false },
-        { source: '/audio/adhkar/:path*', destination: mediaOrigin + '/audio/adhkar/:path*', permanent: false },
+        // Adhkar MP3s go through our Range-slicing proxy: Pages ignores Range.
+        { source: '/audio/adhkar/:path*', destination: '/api/adhkar-media/:path*', permanent: false },
         { source: '/visual-backgrounds/:path*', destination: mediaOrigin + '/visual-backgrounds/:path*', permanent: false },
       ]
     },

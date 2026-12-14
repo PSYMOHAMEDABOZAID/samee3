@@ -1274,12 +1274,7 @@ export default function AudioPage() {
         if (bookId) params.set(tab === 'khutbah' ? 'scholar' : 'book', bookId)
         if (tab === 'khutbah') params.set('page', String(start))
 
-        if (bookId && tab === 'sunnah') {
-          params.set('start', String(start))
-          params.set('limit', '50')
-        }
-
-        const result = await fetchJson<{
+        type LibraryResult = {
           ok?: boolean
           items?: LibraryAudio[]
           books?: SunnahBook[]
@@ -1287,7 +1282,42 @@ export default function AudioPage() {
           error?: string
           hasMore?: boolean
           nextStart?: number
-        }>(`${AUDIO_LIBRARY_API}?${params.toString()}`, controller.signal)
+        }
+        let result: LibraryResult
+        if (bookId && tab === 'sunnah') {
+          // Workers subrequest budget: one API call can only fetch ~5 upstream
+          // records, so a limit=50 call returned just the first 5. Page through
+          // 5-record chunks (one retry each) until 50 items are collected.
+          const collected: LibraryAudio[] = []
+          let cursor = start
+          let hasMore = false
+          for (let chunk = 0; chunk < 10; chunk += 1) {
+            const chunkParams = new URLSearchParams(params)
+            chunkParams.set('start', String(cursor))
+            chunkParams.set('limit', '5')
+            let part: LibraryResult | null = null
+            for (let attempt = 0; attempt < 2 && !part; attempt += 1) {
+              try {
+                const candidate = await fetchJson<LibraryResult>(
+                  `${AUDIO_LIBRARY_API}?${chunkParams.toString()}`,
+                  controller.signal,
+                )
+                if (candidate.ok !== false && (candidate.items?.length || attempt === 1)) part = candidate
+              } catch {
+                if (attempt === 1 && !collected.length) throw new Error('Library request failed')
+              }
+              if (!part) await new Promise(resolve => setTimeout(resolve, 700))
+            }
+            if (!part) break
+            collected.push(...(part.items || []))
+            hasMore = Boolean(part.hasMore)
+            cursor = Number(part.nextStart || cursor + 5)
+            if (!hasMore) break
+          }
+          result = { ok: true, items: collected, hasMore, nextStart: cursor }
+        } else {
+          result = await fetchJson<LibraryResult>(`${AUDIO_LIBRARY_API}?${params.toString()}`, controller.signal)
+        }
 
         if (requestId !== libraryRequestRef.current) return
         if (result.ok === false) throw new Error(result.error || 'Library request failed')

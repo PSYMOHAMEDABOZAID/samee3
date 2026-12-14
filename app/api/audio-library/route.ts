@@ -75,6 +75,12 @@ const HADITH_BOOK_NAMES: Record<string, string> = {
   shahwaliullah40: 'الأربعون حديثًا للشاه ولي الله',
 }
 
+const HADITH_BOOK_RECORDS: Record<string, number> = {
+  bukhari: 7563, muslim: 7563, tirmidhi: 3956, nasai: 5758, abudawud: 5274,
+  ibnmajah: 4341, malik: 1858, riyad: 1896, 'musnad-ahmad': 27648,
+  nawawi40: 42, qudsi40: 40, shahwaliullah40: 40,
+}
+
 const SUNNAH_SEARCH_TERMS = [
   'صحيح البخاري',
   'صحيح مسلم',
@@ -265,14 +271,11 @@ async function loadHadithItems(bookId: string, start: number, limit: number): Pr
   // upstream fetches, each inflated ~5x by ?include=timings (28KB vs 5KB for
   // bukhari/1, and only an optional duration was read from it). Fetch in
   // small batches without timings, with one retry per record.
-  const fetchRecord = async (record: number): Promise<Record<string, any>> => {
-    const url = `${HADITH_API}/hadith/${encodeURIComponent(bookId)}/${record}`
-    try {
-      return await fetchJson<Record<string, any>>(url)
-    } catch {
-      return fetchJson<Record<string, any>>(url)
-    }
-  }
+  // No retry: each retry burns another Worker subrequest, and the budget
+  // (~5/request live) is what truncated limit=50 responses to 5 items.
+  // The UI pages in 5-record chunks and retries a chunk if needed.
+  const fetchRecord = (record: number): Promise<Record<string, any>> =>
+    fetchJson<Record<string, any>>(`${HADITH_API}/hadith/${encodeURIComponent(bookId)}/${record}`)
   const results: PromiseSettledResult<Record<string, any>>[] = []
   for (let offset = 0; offset < indexes.length; offset += 5) {
     results.push(...(await Promise.allSettled(indexes.slice(offset, offset + 5).map(fetchRecord))))
@@ -452,10 +455,9 @@ async function handleGet(request: Request) {
     const limit = Number.isFinite(requestedLimit) ? Math.max(1, Math.min(50, Math.floor(requestedLimit))) : 50
 
     const items = await loadHadithItems(bookId, start, limit)
-    // A collections hiccup must not 502 a page of items that already loaded.
-    const bookRecords = await loadHadithBooks()
-      .then((books) => books.find((book) => book.id === bookId)?.records || 0)
-      .catch(() => 0)
+    // Static counts: a collections fetch here was subrequest #6 and always
+    // failed live (records: 0), wasting the budget the records need.
+    const bookRecords = HADITH_BOOK_RECORDS[bookId] || 0
     const nextStart = start + limit
 
     return NextResponse.json({
