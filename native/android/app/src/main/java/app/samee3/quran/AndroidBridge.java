@@ -45,7 +45,7 @@ final class AndroidBridge {
             final WebMessagePort current = port;
             web.evaluateJavascript("(" + script + ")(" + JSONObject.quote(token) + ");", ignored -> {
                 if (port == current && !host.isDestroyed() && WebActivity.trusted(Uri.parse(web.getUrl() == null ? "" : web.getUrl()))) {
-                    web.postWebMessage(new WebMessage(token, new WebMessagePort[]{channel[1]}), Uri.parse("https://samee3.vercel.app"));
+                    web.postWebMessage(new WebMessage(token, new WebMessagePort[]{channel[1]}), Uri.parse("https://samee3.pmz-app.workers.dev"));
                 } else channel[1].close();
             });
         } catch (Exception ignored) { close(); }
@@ -103,13 +103,13 @@ final class AndroidBridge {
             case "adhanStop": AdhanService.stop(host); reply(id, status(), null); break;
             case "share":
                 host.startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain")
-                        .putExtra(Intent.EXTRA_SUBJECT, "مصحف سميع").putExtra(Intent.EXTRA_TEXT, "مصحف سميع — القرآن والأذكار والأحاديث ومواقيت الصلاة\nhttps://samee3.vercel.app/"), "مشاركة سميع"));
+                        .putExtra(Intent.EXTRA_SUBJECT, "مصحف سميع").putExtra(Intent.EXTRA_TEXT, "مصحف سميع — القرآن والأذكار والأحاديث ومواقيت الصلاة\nhttps://samee3.pmz-app.workers.dev/"), "مشاركة سميع"));
                 reply(id, status(), null); break;
             case "offline": host.startActivity(new Intent(host, MainActivity.class)); reply(id, status(), null); break;
             case "download":
                 String path = request.getJSONObject("payload").optString("path");
                 if (!path.matches("/android/[a-zA-Z0-9._-]+\\.apk")) { reply(id, null, "رابط التنزيل غير صالح."); break; }
-                open(new Intent(Intent.ACTION_VIEW, Uri.parse("https://samee3.vercel.app" + path)));
+                open(new Intent(Intent.ACTION_VIEW, Uri.parse("https://samee3.pmz-app.workers.dev" + path)));
                 reply(id, status(), null); break;
             default: reply(id, null, "الأمر غير متاح.");
         }

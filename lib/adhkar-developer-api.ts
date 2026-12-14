@@ -72,13 +72,13 @@ export function filterAdhkarSections(params:URLSearchParams) {
 /** A compact response for applications; the original v1 response stays unchanged. */
 export function adhkarPublicOrigin(value?: string) {
   try {
-    const url = new URL(value || 'https://samee3.vercel.app')
+    const url = new URL(value || 'https://samee3.pmz-app.workers.dev')
     const local = ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)
     if ((url.protocol === 'https:' || local && url.protocol === 'http:') && !url.username && !url.password) return url.origin
   } catch { /* A bad public-origin setting must not expose an internal server URL. */ }
-  return 'https://samee3.vercel.app'
+  return 'https://samee3.pmz-app.workers.dev'
 }
-export function simpleAdhkarAudio(params: URLSearchParams, origin = 'https://samee3.vercel.app') {
+export function simpleAdhkarAudio(params: URLSearchParams, origin = 'https://samee3.pmz-app.workers.dev') {
   const reader = params.get('reciter') || ''
   if (!reader) throw new Error('reciter is required for format=simple')
   const result = filterAdhkarAudio(params)
