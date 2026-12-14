@@ -8,7 +8,7 @@ import emergencyHadiths from '@/native/shared/reminders.json'
 import { HADITH_BOOKS, parseHadithChapters, parseChapterHadiths } from '@/lib/hadith-catalog'
 import { locationDate } from '@/lib/prayer-times'
 import type { ReminderEvent, WebReminderSettings } from '@/lib/web-reminders'
-import { serverDb } from './firebase-admin'
+import { restDb as serverDb } from './firestore-rest'
 
 type Snippet = { title: string; body: string; url: string }
 type DayContents = { version: number; quran: Snippet[]; hadith: Snippet[] }

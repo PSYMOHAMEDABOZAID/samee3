@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from 'node:crypto'
 import webPush, { type PushSubscription } from 'web-push'
-import { serverDb, adminConfigured } from './firebase-admin'
+import { restDb as serverDb, restConfigured, sendFcmWebNotification } from './firestore-rest'
 import { equalSecret } from './http'
 import { locationDate, shiftPrayerDate, type PrayerDay } from '@/lib/prayer-times'
 import { reminderEvents, type ReminderEvent, type WebReminderSettings } from '@/lib/web-reminders'
@@ -13,7 +13,7 @@ import { schedulerStatus, type PushSchedulerStatus } from '@/lib/web-push-status
 const subscriptions = 'webPushSubscriptions'
 export const pushConfiguration = () => {
   const keys = validatePushConfiguration(process.env)
-  return !keys.ok ? keys : adminConfigured() ? keys : { ok: false, code: 'MISSING_SERVER_CREDENTIALS' } as const
+  return !keys.ok ? keys : restConfigured() ? keys : { ok: false, code: 'MISSING_SERVER_CREDENTIALS' } as const
 }
 export const pushConfigured = () => pushConfiguration().ok
 export const digest = (value: string) => createHash('sha256').update(value).digest('hex')
@@ -74,6 +74,15 @@ export async function authorizedSubscription(id: string, token: string) {
 }
 export async function sendWebNotification(subscription: PushSubscription, event: Omit<ReminderEvent, 'at' | 'kind'> & { tag: string }) {
   if (!pushConfigured()) throw new Error('إعداد الإشعارات على الخادم غير مكتمل.')
+  // Chrome/FCM endpoints go through FCM HTTP v1 (service-account JWT);
+  // other push services keep the standard VAPID web-push protocol.
+  if (new URL(subscription.endpoint).hostname === 'fcm.googleapis.com') {
+    try {
+      return await sendFcmWebNotification(subscription.endpoint, event, process.env.SAMEE3_PUBLIC_ORIGIN || 'https://samee3.pmz-app.workers.dev')
+    } catch (error) {
+      if ((error as { statusCode?: number }).statusCode !== 400) throw error
+    }
+  }
   return webPush.sendNotification(subscription, JSON.stringify(webPushPayload(event, process.env.SAMEE3_PUBLIC_ORIGIN)), {
     vapidDetails: { subject: process.env.WEB_PUSH_SUBJECT!, publicKey: process.env.NEXT_PUBLIC_WEB_PUSH_VAPID_KEY!, privateKey: process.env.WEB_PUSH_VAPID_PRIVATE_KEY! },
     TTL: 120, urgency: 'high', timeout: 10000,
