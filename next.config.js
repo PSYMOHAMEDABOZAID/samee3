@@ -32,6 +32,19 @@ module.exports = (phase) => {
       '/api/quran-now-playing': ['./data/mushaf/*.text.json.gz'],
     },
     typescript: { ignoreBuildErrors: false },
+    webpack: (config, { isServer }) => {
+      if (isServer) {
+        const stub = join(__dirname, 'lib', 'firebase-server-stub.js')
+        config.resolve.alias = {
+          ...config.resolve.alias,
+          'firebase/firestore': stub,
+          'firebase/auth': stub,
+          'firebase/analytics': stub,
+          'firebase/app': stub,
+        }
+      }
+      return config
+    },
     async redirects() {
       // Static media comes straight from Cloudflare Pages: the media Worker is out of the path,
       // so a range request costs no Worker CPU at all.

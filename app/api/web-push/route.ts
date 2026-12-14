@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { limitedJson, sameOrigin } from '@/lib/server/http'
-import { authorizedSubscription, pushConfiguration, pushConfigured, registerWebPush, sendWebNotification, validSubscription, webPushSchedulerStatus } from '@/lib/server/web-push'
+import { validatePushConfiguration } from '@/lib/server/push-config'
+// lib/server/web-push pulls firebase-admin/web-push, whose module load
+// crashes on Workers; load it lazily inside POST only.
+const pushConfiguration = () => { const k = validatePushConfiguration(process.env); return !k.ok ? k : (process.env.FIREBASE_SERVICE_ACCOUNT_JSON || (process.env.FIREBASE_CLIENT_EMAIL && process.env.FIREBASE_PRIVATE_KEY)) ? k : { ok: false, code: 'MISSING_SERVER_CREDENTIALS' } as const }
 import { parseWebSettings } from '@/lib/web-reminders'
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -31,7 +34,8 @@ export function GET() {
 }
 export async function POST(request: NextRequest) {
   if (!sameOrigin(request)) return json({ error: 'هذا الطلب يجب أن يأتي من تطبيق سميع.' }, 403)
-  if (!pushConfigured()) return json({ error: 'إشعارات الويب تحتاج إكمال إعداد الخادم من الإدارة.' }, 503)
+  if (!pushConfiguration().ok) return json({ error: 'إشعارات الويب تحتاج إكمال إعداد الخادم من الإدارة.' }, 503)
+  const { authorizedSubscription, registerWebPush, sendWebNotification, validSubscription, webPushSchedulerStatus } = await import('@/lib/server/web-push')
   let action = 'parse'
   try {
     const body = await limitedJson(request)
