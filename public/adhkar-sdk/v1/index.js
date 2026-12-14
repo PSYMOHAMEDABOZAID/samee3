@@ -1,6 +1,6 @@
 /** SAMEE3 Adhkar SDK v1 — MIT for this SDK code. Audio retains its source terms. */
 // Keep the service origin when this file is copied or bundled into another app.
-const defaultOrigin = 'https://samee3.vercel.app'
+const defaultOrigin = 'https://samee3.pmz-app.workers.dev'
 
 export class Samee3Adhkar {
   constructor({ baseUrl = defaultOrigin, fetch: fetcher = globalThis.fetch } = {}) {

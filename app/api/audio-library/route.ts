@@ -261,13 +261,22 @@ async function loadHadithItems(bookId: string, start: number, limit: number): Pr
   const requested = Math.max(1, Math.min(limit, 50))
   const indexes = Array.from({ length: requested }, (_, index) => start + index)
 
-  const results = await Promise.allSettled(
-    indexes.map((record) =>
-      fetchJson<Record<string, any>>(
-        `${HADITH_API}/hadith/${encodeURIComponent(bookId)}/${record}?include=timings`,
-      ),
-    ),
-  )
+  // Live on Workers the UI's limit=50 request returned 502: 50 parallel
+  // upstream fetches, each inflated ~5x by ?include=timings (28KB vs 5KB for
+  // bukhari/1, and only an optional duration was read from it). Fetch in
+  // small batches without timings, with one retry per record.
+  const fetchRecord = async (record: number): Promise<Record<string, any>> => {
+    const url = `${HADITH_API}/hadith/${encodeURIComponent(bookId)}/${record}`
+    try {
+      return await fetchJson<Record<string, any>>(url)
+    } catch {
+      return fetchJson<Record<string, any>>(url)
+    }
+  }
+  const results: PromiseSettledResult<Record<string, any>>[] = []
+  for (let offset = 0; offset < indexes.length; offset += 5) {
+    results.push(...(await Promise.allSettled(indexes.slice(offset, offset + 5).map(fetchRecord))))
+  }
 
   const items: LibraryItem[] = []
 
@@ -443,7 +452,10 @@ async function handleGet(request: Request) {
     const limit = Number.isFinite(requestedLimit) ? Math.max(1, Math.min(50, Math.floor(requestedLimit))) : 50
 
     const items = await loadHadithItems(bookId, start, limit)
-    const bookRecords = (await loadHadithBooks()).find((book) => book.id === bookId)?.records || 0
+    // A collections hiccup must not 502 a page of items that already loaded.
+    const bookRecords = await loadHadithBooks()
+      .then((books) => books.find((book) => book.id === bookId)?.records || 0)
+      .catch(() => 0)
     const nextStart = start + limit
 
     return NextResponse.json({
