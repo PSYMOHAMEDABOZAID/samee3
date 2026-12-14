@@ -1,6 +1,3 @@
-import { readFile } from 'node:fs/promises'
-import { join } from 'node:path'
-import { gunzipSync } from 'node:zlib'
 import { NextRequest, NextResponse } from 'next/server'
 import { juzForAyah, type VerseLocation } from '@/lib/quran/reading-map'
 
@@ -243,13 +240,10 @@ async function fetchMushafFromSource(
   riwaya: RiwayaId,
 ): Promise<QuranpediaMushaf> {
   const mushafId = RIWAYA_MUSHAF_IDS[riwaya]
-  if (riwaya === 'sousi' || riwaya === 'bazzi') {
-    const bytes = await readFile(join(process.cwd(), 'data', 'mushaf', `${riwaya}.text.json.gz`))
-    const raw: unknown = JSON.parse(gunzipSync(bytes).toString('utf8'))
-    const local = normalizeMushafPayload(raw, mushafId)
-    if (!local?.surahs?.length) throw new Error('Invalid bundled Quran text')
-    return local
-  }
+  // Sousi/Bazzi text comes from Quranpedia (mushaf 10/5) like every other
+  // riwaya: Cloudflare Workers have no filesystem, so reading the bundled
+  // data/mushaf/*.text.json.gz with readFile always failed there (HTTP 500,
+  // «تعذر تحميل بيانات المصحف») while Hafs worked.
 
   const controller = new AbortController()
 
