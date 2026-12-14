@@ -2,8 +2,6 @@ import { courseById } from '@/lib/islamic/curriculum'
 import { mergeLibraryBook, mergeLessons, type StoredRecord } from '@/lib/islamic/managed-library'
 import { NextRequest, NextResponse } from 'next/server'
 import { SUNNI_LIBRARY_BOOKS, type SunniLibraryBook } from '@/lib/islamic/sunniLibrary'
-import { db } from '@/lib/firebase'
-import { collection, doc, getDoc, getDocs } from 'firebase/firestore'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -259,25 +257,64 @@ function normalizeVideos(value: unknown): LearningVideo[] {
   })
 }
 
+// The Firebase client SDK (lib/firebase) crashes this route at module load on
+// Cloudflare Workers (live: HTTP 500 "error code: 1101" for every id, even
+// invalid ones). islamicLibraryBooks is public-read in firestore.rules, so
+// read it through the Firestore REST API with plain fetch instead.
+const FIRESTORE_PROJECT = process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID || 'samee3-fb475'
+
+function decodeFirestoreValue(value: any): unknown {
+  if (!value || typeof value !== 'object') return null
+  if ('stringValue' in value) return value.stringValue
+  if ('integerValue' in value) return Number(value.integerValue)
+  if ('doubleValue' in value) return Number(value.doubleValue)
+  if ('booleanValue' in value) return Boolean(value.booleanValue)
+  if ('nullValue' in value) return null
+  if ('timestampValue' in value) return value.timestampValue
+  if ('arrayValue' in value) return (value.arrayValue?.values || []).map(decodeFirestoreValue)
+  if ('mapValue' in value) return decodeFirestoreFields(value.mapValue?.fields || {})
+  return null
+}
+
+function decodeFirestoreFields(fields: Record<string, any>): Record<string, unknown> {
+  return Object.fromEntries(Object.entries(fields).map(([key, value]) => [key, decodeFirestoreValue(value)]))
+}
+
+async function firestoreGet(path: string): Promise<any | null> {
+  try {
+    const response = await fetch(
+      `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(FIRESTORE_PROJECT)}/databases/(default)/documents/${path}`,
+      { cache: 'no-store', signal: AbortSignal.timeout(2500), headers: { Accept: 'application/json' } },
+    )
+    if (!response.ok) return null
+    return await response.json()
+  } catch {
+    return null
+  }
+}
+
 async function loadFirestoreBook(bookId: string): Promise<{
   exists: boolean
   book: DynamicBookFields | null
   videos: LearningVideo[]
 }> {
-  const results = await Promise.allSettled([
-    getDoc(doc(db, 'islamicLibraryBooks', bookId)),
-    getDocs(collection(db, 'islamicLibraryBooks', bookId, 'videos')),
+  const encoded = encodeURIComponent(bookId)
+  const [docJson, videosJson] = await Promise.all([
+    firestoreGet(`islamicLibraryBooks/${encoded}`),
+    firestoreGet(`islamicLibraryBooks/${encoded}/videos?pageSize=200`),
   ])
-  const snapshot = results[0].status === 'fulfilled' ? results[0].value : null
-  const lessons: StoredRecord[] =
-    results[1].status === 'fulfilled'
-      ? results[1].value.docs.map((item) => ({ id: item.id, data: item.data() }))
-      : []
-  const raw = snapshot?.data() || {},
-    book = mergeLibraryBook(bookId, raw)
+  const exists = Boolean(docJson?.fields)
+  const raw = exists ? decodeFirestoreFields(docJson.fields) : {}
+  const lessons: StoredRecord[] = Array.isArray(videosJson?.documents)
+    ? videosJson.documents.map((item: any) => ({
+        id: String(item.name || '').split('/').pop() || '',
+        data: decodeFirestoreFields(item.fields || {}),
+      }))
+    : []
+  const book = mergeLibraryBook(bookId, raw)
   return {
-    exists: snapshot?.exists() || false,
-    book: snapshot?.exists() ? (raw as DynamicBookFields) : null,
+    exists,
+    book: exists ? (raw as DynamicBookFields) : null,
     videos: mergeLessons(book?.videos, lessons).filter((lesson) => !lesson.deleted),
   }
 }
@@ -308,12 +345,7 @@ export async function GET(
 
     const staticBook = courseById(bookId) || SUNNI_LIBRARY_BOOKS.find((item) => item.id === bookId)
 
-    const firestoreResult = await Promise.race([
-      loadFirestoreBook(bookId),
-      new Promise<{ exists: boolean; book: DynamicBookFields | null; videos: LearningVideo[] }>((resolve) =>
-        setTimeout(() => resolve({ exists: false, book: null, videos: [] }), 2500),
-      ),
-    ])
+    const firestoreResult = await loadFirestoreBook(bookId)
 
     if ((!staticBook && !firestoreResult.exists) || firestoreResult.book?.deleted === true) {
       return NextResponse.json(

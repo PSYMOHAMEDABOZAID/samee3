@@ -51,7 +51,7 @@
 ## JavaScript
 
 ```js
-const base = 'https://samee3.vercel.app';
+const base = 'https://samee3.pmz-app.workers.dev';
 const reader = 'hamad-al-drehem';
 const response = await fetch(`${base}/api/adhkar/v1/items?reciter=${reader}&category=1`);
 if (!response.ok) throw new Error('تعذر جلب الأذكار');
@@ -70,7 +70,7 @@ button.onclick = () => {
 ## Flutter
 
 ```dart
-final base = Uri.parse('https://samee3.vercel.app');
+final base = Uri.parse('https://samee3.pmz-app.workers.dev');
 // بعد قراءة JSON من /api/adhkar/v1/items:
 final recording = item['recordings']['hamad-al-drehem'];
 final audioUri = base.resolve(recording['url'] as String);
@@ -82,7 +82,7 @@ final end = Duration(milliseconds: recording['timing']['endMs'] as int);
 ## Android / Kotlin
 
 ```kotlin
-val base = java.net.URI("https://samee3.vercel.app")
+val base = java.net.URI("https://samee3.pmz-app.workers.dev")
 val recording = item.getJSONObject("recordings").getJSONObject("hamad-al-drehem")
 val audioUrl = base.resolve(recording.getString("url")).toString()
 val durationMs = recording.getLong("durationMs")
@@ -92,7 +92,7 @@ val durationMs = recording.getLong("durationMs")
 ## iOS / Swift
 
 ```swift
-let base = URL(string: "https://samee3.vercel.app")!
+let base = URL(string: "https://samee3.pmz-app.workers.dev")!
 let url = URL(string: recording.url, relativeTo: base)!.absoluteURL
 let playerItem = AVPlayerItem(url: url)
 let player = AVPlayer(playerItem: playerItem)
