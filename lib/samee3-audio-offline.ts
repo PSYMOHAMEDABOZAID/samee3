@@ -158,6 +158,24 @@ async function readIndexedAudio(key: string, expectedUrl: string | null): Promis
   }
 }
 
+async function indexedAudioExists(key: string): Promise<boolean> {
+  const database = await openExistingLibrary()
+  if (!database) return false
+  try {
+    return await new Promise<boolean>((resolve) => {
+      const tx = database.transaction(LIBRARY_STORE, 'readonly')
+      const request = tx.objectStore(LIBRARY_STORE).getKey(key)
+      request.onsuccess = () => resolve(request.result !== undefined)
+      request.onerror = () => resolve(false)
+      tx.onabort = () => resolve(false)
+    })
+  } catch {
+    return false
+  } finally {
+    database.close()
+  }
+}
+
 async function writeIndexedAudio(record: OfflineAudioRecord): Promise<void> {
   // app/audio/page.tsx already creates this database when needed.
   // If it doesn't exist yet, initialize its exact existing schema.
@@ -212,8 +230,17 @@ export async function resolveOfflineAudio(
           continue
         }
         if (!isCompleteResponse(response)) continue
+        // Never materialize a long surah as a page Blob: response.blob() on a
+        // ~45MB recording (e.g. collected Al-Ma'idah) can get the iOS web app
+        // terminated. The service worker streams the cached file with byte
+        // ranges instead, keeping it out of the page heap.
+        if (typeof navigator !== 'undefined' && navigator.serviceWorker?.controller) {
+          return { src: url, objectUrl: null, origin: 'cache', verified: true }
+        }
+        const declared = Number(response.headers.get('Content-Length') || 0)
+        if (declared > 12 * 1024 * 1024) continue
         const blob = await response.blob()
-        if (blob.size === 0 || blob.size > MAX_AUDIO_BYTES) continue
+        if (blob.size === 0 || blob.size > 12 * 1024 * 1024) continue
         const objectUrl = URL.createObjectURL(blob)
         return { src: objectUrl, objectUrl, origin: 'cache', verified: true }
       }
@@ -225,8 +252,15 @@ export async function resolveOfflineAudio(
   const indexedKey = identity.key || (url ? catalogKeyForUrl(url) : null)
   if (indexedKey) {
     try {
+      if (typeof navigator !== 'undefined' && navigator.serviceWorker?.controller &&
+          await indexedAudioExists(indexedKey)) {
+        return {
+          src: `/__samee3_library_offline?url=${encodeURIComponent(url || '')}&key=${encodeURIComponent(indexedKey)}`,
+          objectUrl: null, origin: 'indexeddb', verified: true,
+        }
+      }
       const blob = await readIndexedAudio(indexedKey, url)
-      if (blob && blob.size <= MAX_AUDIO_BYTES) {
+      if (blob && blob.size <= 12 * 1024 * 1024) {
         const objectUrl = URL.createObjectURL(blob)
         return { src: objectUrl, objectUrl, origin: 'indexeddb', verified: true }
       }
