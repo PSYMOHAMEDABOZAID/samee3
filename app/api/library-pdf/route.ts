@@ -31,7 +31,9 @@ async function proxy(request: NextRequest) {
       const headers = new Headers({ Referer: referer, 'User-Agent': 'Mozilla/5.0 (compatible; SAMEE3)', Accept: 'application/pdf', 'Accept-Encoding': 'identity' })
       if (range) headers.set('Range', range)
       for (const key of ['if-range','if-none-match','if-modified-since']) { const value = request.headers.get(key); if (value) headers.set(key, value) }
-      response = await fetch(url, { method: request.method, headers, signal: controller.signal, redirect: 'manual', cache: 'no-store' })
+      // بلا no-store: ملفات PDF عامة من ناشرين مسموحين، فيستطيع كاش
+      // Cloudflare الاحتفاظ بها بدل إعادة جلب كل قطعة Range من الناشر.
+      response = await fetch(url, { method: request.method, headers, signal: controller.signal, redirect: 'manual' })
       if (![301,302,303,307,308].includes(response.status)) break
       const location: string | null = response.headers.get('location'); await response.body?.cancel()
       const next: URL | null = location ? allowed(new URL(location, url).href) : null
@@ -39,7 +41,7 @@ async function proxy(request: NextRequest) {
       url = next
     }
     if (!response) throw new Error('No response')
-    const headers = new Headers({ 'Cache-Control': 'private, max-age=3600, no-transform', 'Content-Type': 'application/pdf', 'X-Content-Type-Options': 'nosniff', 'Content-Disposition': `${request.nextUrl.searchParams.get('download') === '1' ? 'attachment' : 'inline'}; filename="samee3-book.pdf"` })
+    const headers = new Headers({ 'Cache-Control': 'public, max-age=86400, s-maxage=604800, stale-while-revalidate=86400, no-transform', 'Content-Type': 'application/pdf', 'X-Content-Type-Options': 'nosniff', 'Content-Disposition': `${request.nextUrl.searchParams.get('download') === '1' ? 'attachment' : 'inline'}; filename="samee3-book.pdf"` })
     for (const key of ['content-length','content-range','accept-ranges','etag','last-modified']) { const value = response.headers.get(key); if (value) headers.set(key, value) }
     if ([304,416].includes(response.status)) { clean(); await response.body?.cancel(); headers.delete('content-length'); return new NextResponse(null, { status: response.status, headers }) }
     const mime = (response.headers.get('content-type') || '').split(';')[0].trim().toLowerCase()

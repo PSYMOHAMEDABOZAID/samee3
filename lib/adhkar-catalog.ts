@@ -502,6 +502,57 @@ export function findAdhkarCategory(
   )
 }
 
+/**
+ * Text to show (and to put in the playback queue / lock-screen metadata)
+ * for one dhikr in the section actually being read or played.
+ *
+ * Category 1 («أذكار الصباح والمساء») stores a single morning wording per
+ * item, with the evening alternative appended in brackets. Individual
+ * evening clips, however, recite the evening wording («أمسينا…»), so
+ * showing the stored morning text while that audio plays is wrong for
+ * every reciter who has an evening variant — and showing the bracketed
+ * evening alternative while a morning clip plays is equally wrong.
+ * For the six wording-sensitive items, return only the wording of the
+ * requested section. Every other item/category is returned unchanged;
+ * the stored corpus text itself is never modified.
+ */
+const MORNING_EVENING_WORDING_ITEMS = new Set([3, 4, 6, 7, 15, 16])
+
+export function adhkarDisplayText(
+  categoryId: number,
+  item: Pick<AdhkarItem, 'id' | 'text'>,
+  section?: AdhkarDailyType | null,
+): string {
+  if (categoryId !== 1 || (section !== 'morning' && section !== 'evening') ||
+    !MORNING_EVENING_WORDING_ITEMS.has(item.id)) {
+    return item.text
+  }
+  // Drop the bracketed alternative for the other section.
+  const base = item.text.split(/\s*\[/)[0].trim()
+  if (section === 'morning') return base
+  switch (item.id) {
+    case 4:
+      return '((اللَّهُمَّ بِكَ أَمْسَيْنَا، وَبِكَ أَصْبَحْنَا ، وَبِكَ نَحْيَا، وَبِكَ نَمُوتُ وَإِلَيْكَ الْمَصِيرُ)).'
+    case 6:
+      return base.replace('أَصْبَحْتُ', 'أَمْسَيْتُ')
+    case 7:
+      return base.replace('مَا أَصْبَحَ', 'مَا أَمْسَى')
+    case 15:
+      return base
+        .replace('أَصْبَحْنَا وَأَصْبَحَ', 'أَمْسَيْنَا وَأَمْسَى')
+        .replace('خَيْرَ هَذَا الْيَوْمِ:فَتْحَهُ، وَنَصْرَهُ، وَنورَهُ، وَبَرَكَتَهُ، وَهُدَاهُ',
+          'خَيْرَ هَذِهِ اللَّيْلَةِ: فَتْحَهَا، وَنَصْرَهَا، وَنُورَهَا، وَبَرَكَتَهَا، وَهُدَاهَا')
+        .replace('شَرِّ مَا فِيهِ وَشَرِّ مَا بَعْدَهُ', 'شَرِّ مَا فِيهَا وَشَرِّ مَا بَعْدَهَا')
+    case 16:
+      return base.replace(/أَصْبَحْنا|أَصْبَحْنَا/, 'أَمْسَيْنَا')
+    default: // 3
+      return base
+        .replace('أَصْبَحْنَا وَأَصْبَحَ', 'أَمْسَيْنَا وَأَمْسَى')
+        .replaceAll('هَذَا الْيَوْمِ', 'هَذِهِ اللَّيْلَةِ')
+        .replaceAll('مَا بَعْدَهُ', 'مَا بَعْدَهَا')
+  }
+}
+
 export function adhkarEntryKey(
   categoryId: number,
   itemId: number,
