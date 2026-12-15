@@ -18,7 +18,7 @@ npm run build
 npm start
 ```
 
-على Vercel: اختر Next.js وNode.js 24، وأبقِ مجلد الجذر هو المجلد الذي يحتوي على `package.json`. يتطلب التطبيق استضافة تدعم خادم Next.js؛ GitHub Pages لا يشغّل مسارات API.
+النشر الحالي على Cloudflare Workers: https://samee3.pmz-app.workers.dev — يتطلب التطبيق استضافة تدعم خادم Next.js؛ GitHub Pages لا يشغّل مسارات API.
 
 **Firebase — خطوة واحدة بعد التحديث:** انشر ملف `firestore.rules` إلى مشروع Firebase الحالي من صفحة Firestore Rules ثم Publish، أو بعد تسجيل الدخول إلى حساب مالك المشروع:
 
