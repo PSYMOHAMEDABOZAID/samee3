@@ -22,7 +22,7 @@ export function webPushPayload(event: PushMessage, configuredOrigin?: string) {
     // Immutable display does not need to start service-worker JavaScript.
     mutable: false,
     notification: {
-      title, body, tag, dir: 'rtl' as const, lang: 'ar', silent: false,
+      title, body, tag, dir: 'rtl' as const, lang: 'ar', silent: false, renotify: true,
       navigate: target.href, icon: new URL('/icon-192.png', origin).href,
       data: { url: target.pathname + target.search + target.hash },
     },
