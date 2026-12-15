@@ -2,14 +2,14 @@ plugins { id 'com.android.application' }
 
 android {
     namespace 'app.samee3.quran'
-    compileSdk 35
-    buildToolsVersion '35.0.0'
+    compileSdk 36
+    buildToolsVersion '36.0.0'
     defaultConfig {
         applicationId 'app.samee3.quran'
         minSdk 26
-        targetSdk 35
-        versionCode 3
-        versionName '1.1.1'
+        targetSdk 36
+        versionCode 5
+        versionName '1.1.3'
     }
     sourceSets { main { assets.srcDirs = ['../../shared', 'src/main/assets'] } }
     signingConfigs {
