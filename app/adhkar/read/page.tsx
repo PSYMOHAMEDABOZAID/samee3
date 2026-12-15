@@ -18,7 +18,7 @@ import {
 } from 'react'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
-import { adhkarCitation, findAdhkarCategory, loadAdhkarCatalog, readCachedAdhkar } from '@/lib/adhkar-catalog'
+import { adhkarCitation, adhkarDisplayText, findAdhkarCategory, loadAdhkarCatalog, readCachedAdhkar } from '@/lib/adhkar-catalog'
 import {
   downloadAdhkarForOffline,
 } from '@/lib/adhkar-offline'
@@ -122,8 +122,8 @@ function categoryLabel(name: string, type: AdhkarType, explicitId: number) {
   if (name.includes('الصباح') && name.includes('المساء')) return 'أذكار الصباح والمساء'
   if (name.includes('الصباح')) return LABELS.morning
   if (name.includes('المساء')) return LABELS.evening
-  if (name.includes('النوم')) return LABELS.sleep
   if (name.includes('الاستيقاظ')) return LABELS.waking
+  if (name.includes('النوم')) return LABELS.sleep
   return 'أذكار متنوعة'
 }
 
@@ -309,6 +309,7 @@ function ReadAdhkarContent() {
   const [items, setItems] = useState<AdhkarItem[]>([])
   const [title, setTitle] = useState(LABELS[type])
   const [audioSectionType, setAudioSectionType] = useState<AdhkarType | null>(categoryId ? null : type)
+  const [loadedCategoryId, setLoadedCategoryId] = useState(0)
   const [counts, setCounts] = useState<Record<number, number>>({})
   const [favorites, setFavorites] = useState<number[]>([])
   const [ready, setReady] = useState(false)
@@ -373,6 +374,12 @@ function ReadAdhkarContent() {
   const sectionUrl = sectionTrack ? makeAdhkarAudioUrl(sectionTrack.url) : null
   const itemUrl = (item: AdhkarItem): string =>
     getIndividualAdhkarAudio(selectedReader.id, item, audioSectionType || undefined) || ''
+  // The stored text of the morning/evening category is the morning wording
+  // (with the evening alternative in brackets), while an evening clip
+  // recites the evening wording. Always show/queue the wording of the
+  // section being played, for every reciter.
+  const displayText = (item: AdhkarItem): string =>
+    adhkarDisplayText(loadedCategoryId, item, audioSectionType)
   const recordedItems = selectedReader.individualAudio
     ? items.filter((item) => Boolean(itemUrl(item)))
     : []
@@ -486,6 +493,7 @@ function ReadAdhkarContent() {
       setItems(selected.array)
       setTitle(categoryLabel(selected.category, type, categoryId))
       setAudioSectionType(audioTypeForCategory(selected.category, type, categoryId))
+      setLoadedCategoryId(selected.id)
       setCachedData(cached)
       readyKeyRef.current = progressKey
       dayRef.current = localDay(Date.now())
@@ -549,7 +557,7 @@ function ReadAdhkarContent() {
         .filter(item => Boolean(itemUrl(item)) && (!sequential || !onlyFavorites || favorites.includes(item.id)) && (listenRepeats !== undefined || (countsRef.current[item.id] ?? item.count) > 0))
         .map(item => ({ url: itemUrl(item), title: `${title} · الذكر ${numberAr(items.indexOf(item) + 1)}`, subtitle: selectedReader.name,
           itemId: item.id, repetitions: item.count, repeatRemaining: true, listenRepeats,
-          adhkar: { section: title, text: item.text, number: items.indexOf(item) + 1, total: items.length } }))
+          adhkar: { section: title, text: displayText(item), number: items.indexOf(item) + 1, total: items.length } }))
     if (!queue.length) { setMessage('اكتمل عدّ هذا الذكر. اختر «مرة واحدة» لإعادة الاستماع أو أعد عدّاده.'); return }
     appAudio.start({ scope: 'adhkar', contextKey: progressKey, readerId: selectedReader.id,
       href: `/adhkar/read?${categoryId ? `categoryId=${categoryId}` : `type=${type}`}&reciter=${encodeURIComponent(selectedReader.id)}`,
@@ -640,7 +648,7 @@ function ReadAdhkarContent() {
 
   const copyText = async (item: AdhkarItem) => {
     try {
-      await navigator.clipboard.writeText(item.text)
+      await navigator.clipboard.writeText(displayText(item))
       setCopied(item.id)
       window.setTimeout(() => setCopied(null), 1500)
     } catch { setMessage('تعذّر النسخ. حاول مجددًا.') }
@@ -696,7 +704,10 @@ function ReadAdhkarContent() {
     ? items.filter((item) => favorites.includes(item.id))
     : items
   const focusPosition = Math.max(0, readingItems.findIndex(item => items.indexOf(item) === focusIndex))
-  const visibleItems = viewMode === 'list' ? readingItems : readingItems[focusPosition] ? [readingItems[focusPosition]] : []
+  const playingItem = audioMode === 'item' && activeItem ? activeItem : null
+  const visibleItems = viewMode === 'list' ? readingItems
+    : playingItem && (playing || audioLoading) ? [playingItem]
+    : readingItems[focusPosition] ? [readingItems[focusPosition]] : []
   const moveFocus = (position: number) => {
     const item = readingItems[position]
     if (!item) return
@@ -754,7 +765,7 @@ function ReadAdhkarContent() {
         <section aria-label="مشغل الأذكار" className={`rounded-[26px] border p-4 shadow-sm sm:p-5 ${darkMode ? 'border-white/10 bg-[#203841]' : 'border-[#e9dece] bg-white'}`}>
           <div className="mb-4 flex items-center justify-between gap-3"><div><p className={`text-xs font-black ${darkMode ? 'text-[#dfc79b]' : 'text-[#836030]'}`}>المشغّل الصوتي</p><h2 className="mt-1 text-base font-black">{audioMode === 'item' && activeItem ? 'تشغيل الذكر بالتكرار' : canPlayItem ? 'ملفات الأذكار الفردية' : sectionTrack?.title || 'تسجيلات الأذكار'}</h2></div><span className="rounded-full bg-[#f7f1e7] px-3 py-1.5 text-[11px] font-bold text-[#765930]">{audioMode === 'item' ? playback.queue.length > 1 ? 'متتابع' : 'ذكر واحد' : audioMode === 'section' ? 'الورد كاملًا' : 'جاهز'}</span></div>
           <div className="rounded-[22px] bg-[#153f48] p-4 text-white">
-            <div className="flex items-center gap-3"><span className="flex h-11 w-11 items-center justify-center rounded-xl bg-white/10 text-[#ecc993]"><Volume2 size={20} /></span><div className="min-w-0 flex-1"><p className="truncate text-sm font-bold">{selectedReader.name}</p><p className="mt-1 line-clamp-1 text-xs text-white/60">{audioMode === 'item' && activeItem ? activeItem.text : sectionTrack?.title || 'اختر ذكرًا مسجّلًا'}</p></div>
+            <div className="flex items-center gap-3"><span className="flex h-11 w-11 items-center justify-center rounded-xl bg-white/10 text-[#ecc993]"><Volume2 size={20} /></span><div className="min-w-0 flex-1"><p className="truncate text-sm font-bold">{selectedReader.name}</p><p className="mt-1 line-clamp-1 text-xs text-white/60">{audioMode === 'item' && activeItem ? displayText(activeItem) : sectionTrack?.title || 'اختر ذكرًا مسجّلًا'}</p></div>
               <button type="button" onClick={togglePlayback} disabled={!hasAudio} aria-label={audioLoading ? 'إيقاف تحميل التسجيل' : playing ? 'إيقاف مؤقت' : 'تشغيل'} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#d9b77d] text-[#163a41] disabled:opacity-40">{audioLoading ? <Loader2 size={19} className="animate-spin" /> : playing ? <Pause size={20} fill="currentColor" /> : <Play size={20} fill="currentColor" />}</button>
               <button type="button" onClick={stopAudio} disabled={!audioMode} aria-label="إيقاف التسجيل" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white/10 disabled:opacity-30"><Square size={16} fill="currentColor" /></button>
             </div>
@@ -797,7 +808,7 @@ function ReadAdhkarContent() {
             return (
               <article key={`${item.id}-${index}`} aria-label={`الذكر ${numberAr(index+1)}`} className={`scroll-mt-36 rounded-[26px] border p-5 shadow-sm transition sm:p-6 ${darkMode ? 'border-[#435657] bg-[#203841] text-[#f5f1e8]' : done ? 'border-[#b9dbd0] bg-[#f5fbf7]' : active ? 'border-[#c7a56c] bg-white ring-1 ring-[#e8d7b8]' : 'border-[#e9dfd1] bg-white'}`}>
                 <div className="mb-4 flex items-center justify-between gap-3"><div className="flex items-center gap-3"><span className={`flex h-10 w-10 items-center justify-center rounded-xl text-sm font-black ${done ? 'bg-[#e4f4e9] text-[#31765d]' : 'bg-[#f4ede1] text-[#987645]'}`}>{done ? <Check size={20} /> : numberAr(index + 1)}</span><div><p className={`text-[11px] ${darkMode ? 'text-[#b4c5c1]' : 'text-[#60736f]'}`}>العدد المطلوب</p><p className="text-sm font-black">{numberAr(item.count)} {item.count === 1 ? 'مرة' : 'مرات'}</p></div></div><button type="button" onClick={() => toggleFavorite(item.id)} aria-label={liked ? 'إزالة من المفضلة' : 'إضافة للمفضلة'} className={`rounded-xl p-2.5 ${liked ? 'bg-red-50 text-red-500' : 'bg-[#f9f6f1] text-[#7f766e]'}`}><Heart size={19} fill={liked ? 'currentColor' : 'none'} /></button></div>
-                <p className={`font-uthmani leading-[2.15] ${darkMode ? 'text-[#f9f4e9]' : 'text-[#214349]'} ${done ? 'opacity-75' : ''}`} style={{ fontSize: `${fontSize}px` }}>{readingText(item.text)}</p>
+                <p className={`font-uthmani leading-[2.15] ${darkMode ? 'text-[#f9f4e9]' : 'text-[#214349]'} ${done ? 'opacity-75' : ''}`} style={{ fontSize: `${fontSize}px` }}>{readingText(displayText(item))}</p>
 
                 <div className={`mt-6 flex flex-col items-center gap-3 rounded-[24px] border px-4 py-5 ${darkMode ? 'border-white/10 bg-[#162d35]' : done ? 'border-[#cce3d6] bg-[#eff8f2]' : 'border-[#eee0ca] bg-gradient-to-b from-[#fffcf6] to-[#faf3e7]'}`}>
                   <div className="text-center">
@@ -857,7 +868,7 @@ function ReadAdhkarContent() {
             {(sourceItem.source || sourceItem.reference) && <p className="mt-3 text-xs leading-6 text-[#8b785c]">{adhkarCitation(sourceItem).clarification}</p>}
           </section>
         </div>}
-        {imageItem && <ShareCardDesigner content={{ kind: 'dhikr', title: 'ذكر ودعاء', text: imageItem.text, reference: imageItem.reference || 'أذكار المسلم' }} onClose={() => setImageItem(null)} />}
+        {imageItem && <ShareCardDesigner content={{ kind: 'dhikr', title: 'ذكر ودعاء', text: displayText(imageItem), reference: imageItem.reference || 'أذكار المسلم' }} onClose={() => setImageItem(null)} />}
       </main>
     </div>
   )

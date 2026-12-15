@@ -18,6 +18,10 @@ type Mp3Reciter = { id?: number; name?: string; moshaf?: Mp3Moshaf[] }
 const MP3_ENDPOINT = 'https://mp3quran.net/api/v3/reciters?language=ar&reciter=123'
 const WAY_HOME = 'https://way2quran.com/ar/reciters/mishary-alafasy'
 const WAY_MEDIA = 'https://media.way2quran.com/mishary-alafasy/'
+// Verified 2026-12-16 against the live sources: every slug below exposes real
+// audio files. 'ishaq-al-warraq-wa-idris-al-haddad-an-khalaf-al-bazzar' and
+// 'ad-duri-an-abi-amr' were removed: their Way2Quran pages list zero MP3s and
+// their media URLs return 404, so they must not be presented as available.
 const WAY_READINGS: ReadonlyArray<{ slug: string; name: string }> = [
   { slug: 'hafs-an-asim', name: 'حفص عن عاصم — مرتل' },
   { slug: 'ad-duri-an-al-kisai', name: 'الدوري عن الكسائي' },
@@ -28,9 +32,7 @@ const WAY_READINGS: ReadonlyArray<{ slug: string; name: string }> = [
   { slug: 'ruways-an-yaqub-al-hadrami', name: 'رويس عن يعقوب الحضرمي' },
   { slug: 'ibn-dhakwan-an-ibn-amir', name: 'ابن ذكوان عن ابن عامر' },
   { slug: 'abi-al-harith-an-al-kisai', name: 'أبو الحارث عن الكسائي' },
-  { slug: 'ishaq-al-warraq-wa-idris-al-haddad-an-khalaf-al-bazzar', name: 'إسحاق الوراق وإدريس الحداد عن خلف البزار' },
   { slug: 'shubah-an-asim', name: 'شعبة عن عاصم' },
-  { slug: 'ad-duri-an-abi-amr', name: 'الدوري عن أبي عمرو' },
 ]
 
 function allowServer(input: unknown): string | null {
@@ -115,19 +117,27 @@ function dedupeSameAudioServer(editions: Edition[]): Edition[] {
 }
 
 /**
- * Targeted safeguard for Shubah/Hafs mixups from providers.
+ * Safeguard against a provider aliasing one recording under another riwaya
+ * label (e.g. serving the Hafs MP3 as Shu'bah or Warsh).
  * Matching names or durations do NOT prove two recitations identical.
- * A matching byte sequence from the MIDDLE of Al-Baqarah is very strong
- * evidence the source actually exposes the same MP3 under two labels.
- * If either provider rejects a partial Range request, KEEP both entries.
- * This check fetches only 32 KiB per candidate and never materializes MP3s.
+ * A matching 32 KiB byte sequence from the middle of the SAME surah is very
+ * strong evidence the source actually exposes the same MP3 under two labels.
+ * Every non-Hafs edition is compared with the Hafs reference on a surah both
+ * carry (Al-Baqarah when available, otherwise the edition's first surah);
+ * editions sharing a name are also compared with each other. If either
+ * provider rejects a partial Range request, KEEP both entries (fail open,
+ * never falsely remove). This fetches only 32 KiB per sample.
+ * Verified 2026-12-16: no live edition is a byte copy of Hafs; the only copy
+ * found was Way2Quran's own Hafs, byte-identical to MP3Quran's Hafs, which
+ * this check already suppresses. This proves non-duplication only; it does
+ * not by itself certify that a label's reading is the named riwaya.
  */
-async function sampleAudio(edition: Edition): Promise<Uint8Array | null> {
-  if (!edition.surahIds.includes(2)) return null
+async function sampleAudio(edition: Edition, surah: number): Promise<Uint8Array | null> {
+  if (!edition.surahIds.includes(surah)) return null
   const controller = new AbortController()
   const timeout = setTimeout(() => controller.abort(), 3500)
   try {
-    const response = await fetch(buildUrl(edition, 2), {
+    const response = await fetch(buildUrl(edition, surah), {
       cache: 'no-store',
       headers: { Range: 'bytes=131072-163839' },
       signal: controller.signal,
@@ -146,46 +156,63 @@ async function sampleAudio(edition: Edition): Promise<Uint8Array | null> {
 function equalBytes(a: Uint8Array, b: Uint8Array): boolean {
   return a.byteLength === b.byteLength && a.every((value, i) => value === b[i])
 }
+const isHafs = (edition: Edition) => /حفص/.test(edition.name)
+const probeSurah = (edition: Edition) =>
+  edition.surahIds.includes(2) ? 2 : edition.surahIds[0]
 async function removeConfirmedCopies(editions: Edition[]): Promise<Edition[]> {
-  // Compare only the two reading families reported as duplicated. A source
-  // that lacks a verified Range response is kept, rather than falsely removed.
-  const suspects = editions.filter(e => /حفص|شعبة/.test(e.name) && e.surahIds.includes(2))
-  const checked = await Promise.all(suspects.map(async item => ({
-    id: item.id,
-    data: await sampleAudio(item),
-  })))
-  const samples = new Map(checked.map(item => [item.id, item.data]))
   const redundant = new Set<string>()
-
-  // Prefer the first publisher in catalog order when both are HAFS and
-  // the sample is identical. Do not remove a partial edition containing
-  // additional surahs that are missing from its prospective replacement.
-  for (let i = 0; i < editions.length; i++) {
-    const edition = editions[i]
-    if (!/حفص/.test(edition.name)) continue
-    const sample = samples.get(edition.id)
-    if (!sample) continue
-    for (let j = 0; j < i; j++) {
-      const first = editions[j]
-      const earlier = samples.get(first.id)
-      if (!/حفص/.test(first.name) || !earlier || redundant.has(first.id)) continue
-      if (edition.surahIds.every(id => first.surahIds.includes(id)) && equalBytes(sample, earlier)) {
-        redundant.add(edition.id)
-        break
-      }
+  const hafsRefs = editions.filter(isHafs)
+  if (!hafsRefs.length) return editions
+  // Cache one Hafs reference sample per surah actually needed.
+  const refSamples = new Map<number, Promise<Uint8Array | null>>()
+  const hafsSample = (surah: number) => {
+    if (!refSamples.has(surah)) {
+      const ref = hafsRefs.find(e => e.surahIds.includes(surah))
+      refSamples.set(surah, ref ? sampleAudio(ref, surah) : Promise.resolve(null))
     }
+    return refSamples.get(surah)!
   }
-
-  // A supposed Shu'bah recording that is byte-identical to HAFS is NOT a
-  // distinct Shu'bah performance; keep the HAFS source and suppress the alias.
-  const hafs = editions.filter(e => /حفص/.test(e.name) && !redundant.has(e.id))
+  await Promise.all(editions.map(async (edition, index) => {
+    const surah = probeSurah(edition)
+    if (!surah) return
+    const [sample, reference] = await Promise.all([
+      sampleAudio(edition, surah),
+      hafsSample(surah),
+    ])
+    if (!sample || !reference || !equalBytes(sample, reference)) return
+    if (!isHafs(edition)) {
+      // A supposed other-riwaya recording byte-identical to Hafs is NOT a
+      // distinct performance; keep Hafs and suppress the mislabeled alias.
+      redundant.add(edition.id)
+      return
+    }
+    // Duplicate Hafs: prefer the first publisher in catalog order. Do not
+    // remove a partial edition containing surahs its replacement lacks.
+    const earlier = editions.slice(0, index)
+      .find(e => isHafs(e) && edition.surahIds.every(id => e.surahIds.includes(id)))
+    if (earlier) redundant.add(edition.id)
+  }))
+  // Same-name editions from different sources (e.g. two Duri 'an al-Kisa'i
+  // sets) may both stay only while they are genuinely different recordings;
+  // a byte-identical later copy whose surahs are covered earlier is dropped.
+  const byName = new Map<string, Edition[]>()
   for (const edition of editions) {
-    if (!/شعبة/.test(edition.name)) continue
-    const sample = samples.get(edition.id)
-    if (sample && hafs.some(h => {
-      const other = samples.get(h.id)
-      return other != null && equalBytes(sample, other)
-    })) redundant.add(edition.id)
+    if (redundant.has(edition.id)) continue
+    const key = edition.name.replace(/\s*-\s*مرتل\s*$/, '').trim()
+    byName.set(key, [...(byName.get(key) || []), edition])
+  }
+  for (const group of byName.values()) {
+    if (group.length < 2) continue
+    for (let i = 1; i < group.length; i++) {
+      const edition = group[i]
+      const surah = edition.surahIds.find(id => group[0].surahIds.includes(id))
+      if (!surah || !edition.surahIds.every(id => group[0].surahIds.includes(id))) continue
+      const [sample, first] = await Promise.all([
+        sampleAudio(edition, surah),
+        sampleAudio(group[0], surah),
+      ])
+      if (sample && first && equalBytes(sample, first)) redundant.add(edition.id)
+    }
   }
   return editions.filter(item => !redundant.has(item.id))
 }

@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type ReactNode } from 'react'
 import Link from 'next/link'
+import dynamic from 'next/dynamic'
 import {
   ArrowRight,
   BookOpen,
@@ -24,7 +25,18 @@ import { safeIslamicLibraryLink } from '@/lib/islamic/safeLinks'
 import { useManagedBook } from '@/lib/islamic/use-managed-library'
 import { studySources } from '@/lib/islamic/managed-library'
 import Modal from '@/components/Modal'
-import CourseStudyStudio from './CourseStudyStudio'
+
+// الاستوديو (مشغل الشرح + قارئ PDF) لا يُحمَّل مع صفحة الكتاب؛ يُجلب فقط
+// عند ضغط «تشغيل الشرح والكتاب PDF» فيصغر حجم JS الأولي للصفحة.
+const CourseStudyStudio = dynamic(() => import('./CourseStudyStudio'), {
+  ssr: false,
+  loading: () => (
+    <p role="status" className="flex items-center justify-center gap-2 p-10 text-sm">
+      <Loader2 className="animate-spin" size={18} />
+      جارٍ تجهيز الشرح والكتاب…
+    </p>
+  ),
+})
 
 const button =
   'inline-flex items-center justify-center gap-2 rounded-2xl border border-[#d9ccb5] bg-white px-4 py-3 text-sm font-bold transition hover:border-[#a47a3e] disabled:opacity-50'
@@ -46,7 +58,9 @@ export default function ManagedBookStudyView({ bookId }: { bookId: string }) {
       </a>
     ) : null
   }
-  if (!ready || (!lessonsReady && !error))
+  // لا نحجب الكتاب المعروف محليًا خلف مزامنة Firestore؛ الحجب فقط
+  // عندما لا توجد أي نسخة محلية بعد (كتاب مخصص يُجلب لأول مرة).
+  if (!book && !ready)
     return (
       <main
         dir="rtl"
@@ -108,6 +122,12 @@ export default function ManagedBookStudyView({ bookId }: { bookId: string }) {
         {error && (
           <p role="alert" className="mb-4 rounded-xl bg-amber-50 p-3 text-sm">
             {error}
+          </p>
+        )}
+        {!lessonsReady && !error && (
+          <p role="status" className="mb-4 flex items-center gap-2 text-xs text-[#78857f]">
+            <Loader2 className="animate-spin" size={14} />
+            تُزامَن الدروس في الخلفية…
           </p>
         )}
         <div className="grid gap-6 lg:grid-cols-[1fr_300px]">

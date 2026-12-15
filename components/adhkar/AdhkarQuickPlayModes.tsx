@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { Headphones, Loader2, Pause, Play, Repeat2, Volume2 } from 'lucide-react'
 import { appAudio, useAppAudio } from '@/lib/app-audio'
-import { readCachedAdhkar, loadAdhkarCatalog, findAdhkarCategory, type AdhkarCategory, type AdhkarDailyType } from '@/lib/adhkar-catalog'
+import { adhkarDisplayText, readCachedAdhkar, loadAdhkarCatalog, findAdhkarCategory, type AdhkarCategory, type AdhkarDailyType } from '@/lib/adhkar-catalog'
 import { findAdhkarCategoryRecording, findAdhkarRecording, getIndividualAdhkarAudio, listAdhkarReciters, makeAdhkarAudioUrl } from '@/lib/adhkar-reciters'
 import { localAdhkarSectionUrl, localAdhkarSections } from '@/lib/adhkar-local-audio'
 import { parseAdhkarListening } from '@/lib/adhkar-listening'
@@ -167,7 +167,7 @@ export default function AdhkarQuickPlayModes({ compact = false }: { compact?: bo
           url: url!, title: `${category.category} · الذكر ${(index + 1).toLocaleString('ar-EG')}`,
           subtitle: reciter.name, itemId: item.id, repetitions: item.count, repeatRemaining: true,
           listenRepeats: repetitions,
-          adhkar: { section: category.category, text: item.text, number: index + 1, total: category.array.length },
+          adhkar: { section: category.category, text: adhkarDisplayText(category.id, item, audioType), number: index + 1, total: category.array.length },
         }))
       if (style === 'full' && !sectionUrl && queue.length) setMessage('لا يوجد تسجيل واحد للورد عند هذا القارئ؛ سيُشغَّل الورد من التسجيلات الفردية المتاحة.')
     }

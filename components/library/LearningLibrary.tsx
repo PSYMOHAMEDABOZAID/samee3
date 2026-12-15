@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type ReactNode } from 'react'
 import Link from 'next/link'
+import dynamic from 'next/dynamic'
 import {
   ArrowRight,
   Award,
@@ -29,8 +30,25 @@ import {
 } from '@/lib/islamic/curriculum'
 import { useLearningProgress, type LearningCertificate } from '@/lib/islamic/learning-progress'
 import Modal from '@/components/Modal'
-import ManagedBookStudyView from './ManagedBookStudyView'
-import ManagedCategoryView from './ManagedCategoryView'
+
+// صفحتا المجال والكتاب (ومعهما استوديو الشرح وقارئ PDF) لا تُحمَّلان مع
+// الرئيسية والمستوى؛ كل صفحة تجلب كودها فقط عند فتحها.
+const ManagedBookStudyView = dynamic(() => import('./ManagedBookStudyView'), {
+  loading: () => (
+    <main dir="rtl" className="flex min-h-[60dvh] items-center justify-center gap-2 bg-[#f7f5ee] text-[#203f43]">
+      <Loader2 className="animate-spin" size={20} />
+      جارٍ تحميل الكتاب…
+    </main>
+  ),
+})
+const ManagedCategoryView = dynamic(() => import('./ManagedCategoryView'), {
+  loading: () => (
+    <main dir="rtl" className="flex min-h-[60dvh] items-center justify-center gap-2 bg-[#f7f5ee] text-[#203f43]">
+      <Loader2 className="animate-spin" size={20} />
+      جارٍ تحميل الكتب…
+    </main>
+  ),
+})
 import { useManagedCatalog } from '@/lib/islamic/use-managed-library'
 import { publicLibraryBooks } from '@/lib/islamic/managed-library'
 import { cardBlob, downloadBlob, wrapCardText } from '@/lib/share-card'

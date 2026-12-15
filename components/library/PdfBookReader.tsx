@@ -160,7 +160,11 @@ export default function PdfBookReader({ bookId, title, url, readingUrl, fill = f
           enableXfa: false,
           disableAutoFetch: true,
           disableStream: true,
-          rangeChunkSize: 65536,
+          // 512KB بدل 64KB: كل طلب Range يمر عبر بروكسي الخادم إلى الناشر
+          // (قِيس ٠٫٥٥–١٫٦٨ ثانية للطلب الواحد)، وكتب المكتبة تصل إلى
+          // مئات الميجا، فالقطع الصغيرة تعني عشرات الطلبات المتتابعة قبل
+          // ظهور أول صفحة. disableAutoFetch يبقى حتى لا يُنزَّل الكتاب كله.
+          rangeChunkSize: 524288,
 
           cMapUrl: PDF_ASSETS + 'cmaps/',
 
