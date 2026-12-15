@@ -2,6 +2,7 @@
 import {
   ALAFASY_COLLECTED_RECITER_ID,
   ALAFASY_COLLECTED_MOSHAF_ID,
+  ALAFASY_COLLECTED_NAME,
   collectedAlafasyMushafReciter,
   loadCollectedAlafasyTimings,
 } from '@/lib/quran/alafasy-collected'
@@ -60,10 +61,11 @@ import { juzForAyah, parseReadingMap, readingReference, type VerseLocation } fro
 import { HAFS_JUZ_RANGES } from '@/lib/quran/juz-boundaries'
 import { pageDataUrl, pageSvgUrl, pageImageUrl, readingMapUrl, rememberPage, fetchMushafJson } from '@/lib/quran/mushaf-cache'
 
-// MP3Quran: مشاري راشد العفاسي — القارئ الافتراضي للمصحف.
-// معرّف القارئ 123؛ رابط التسجيل يؤخذ من الكتالوج الفعلي ولا يُثبت على خادم قديم.
-const DEFAULT_RECITER_API_ID = 123
-const DEFAULT_RECITER_NAME = 'مشاري راشد العفاسي'
+// المصحف المجمع لمشاري العفاسي هو الافتراضي للمصحف (حفص).
+const DEFAULT_RECITER_API_ID = ALAFASY_COLLECTED_RECITER_ID
+const DEFAULT_RECITER_NAME = ALAFASY_COLLECTED_NAME
+// الافتراضي القديم (عفاسي MP3Quran) يُرحَّل للمجمع عند الاستعادة.
+const LEGACY_DEFAULT_RECITER_API_ID = 123
 
 type Riwaya =
   | 'hafs'
@@ -1247,6 +1249,7 @@ function readPersistentAudioState(): PersistentAudioState | null {
     if (!raw) return null
     const parsed = JSON.parse(raw) as Partial<PersistentAudioState>
     if (!parsed.networkUrl || !Number.isFinite(Number(parsed.surah))) return null
+    if (Number(parsed.reciterId || 0) === LEGACY_DEFAULT_RECITER_API_ID && (!parsed.riwaya || parsed.riwaya === 'hafs')) return null
     return {
       networkUrl: String(parsed.networkUrl),
       surah: Number(parsed.surah),
@@ -1297,9 +1300,13 @@ function readPersistentReadingState(): PersistentReadingState | null {
       riwaya: isRiwaya(parsed.riwaya == null ? null : String(parsed.riwaya))
         ? String(parsed.riwaya) as Riwaya
         : 'hafs',
-      reciterId: Number(parsed.reciterId || 0),
-      reciterName: String(parsed.reciterName || ''),
-      moshafId: Number.isFinite(Number(parsed.moshafId)) && Number(parsed.moshafId) > 0 ? Number(parsed.moshafId) : null,
+      reciterId: Number(parsed.reciterId || 0) === LEGACY_DEFAULT_RECITER_API_ID && (!parsed.riwaya || parsed.riwaya === 'hafs')
+        ? DEFAULT_RECITER_API_ID : Number(parsed.reciterId || 0),
+      reciterName: Number(parsed.reciterId || 0) === LEGACY_DEFAULT_RECITER_API_ID && (!parsed.riwaya || parsed.riwaya === 'hafs')
+        ? DEFAULT_RECITER_NAME : String(parsed.reciterName || ''),
+      moshafId: Number(parsed.reciterId || 0) === LEGACY_DEFAULT_RECITER_API_ID && (!parsed.riwaya || parsed.riwaya === 'hafs')
+        ? ALAFASY_COLLECTED_MOSHAF_ID
+        : Number.isFinite(Number(parsed.moshafId)) && Number(parsed.moshafId) > 0 ? Number(parsed.moshafId) : null,
       updatedAt: Number(parsed.updatedAt || Date.now()),
     }
   } catch {
