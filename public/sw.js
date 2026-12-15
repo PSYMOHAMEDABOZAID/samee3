@@ -1,6 +1,6 @@
 // SAMEE3_AUDIO_LIBRARY_STABLE_V1: update service-worker code; never delete audio caches.
 try { importScripts('/sw-build.js') } catch (_) { /* offline first installation */ }
-const SW_VERSION = 'samee3-sw-v18-' + (self.SAMEE3_BUILD_ID || 'fallback')
+const SW_VERSION = 'samee3-sw-v19-' + (self.SAMEE3_BUILD_ID || 'fallback')
 
 const SHELL_CACHE = `${SW_VERSION}-shell`
 const NAV_CACHE = `${SW_VERSION}-navigation`
@@ -1350,6 +1350,10 @@ self.addEventListener('push', (event) => {
   event.waitUntil(self.registration.showNotification(title, {
     body: typeof notification.body === 'string' ? notification.body.slice(0, 700) : 'حان موعد تذكيرك من سميع',
     icon: '/icon-192.png', badge: '/icon-192.png', dir: 'rtl', lang: 'ar',
+    // Explicitly non-silent so iOS plays the alert sound (subject to the
+    // device's notification/silent-switch settings); renotify re-alerts
+    // when a same-tag reminder replaces an earlier one.
+    silent: false, renotify: true,
     tag: typeof notification.tag === 'string' ? notification.tag.slice(0, 100) : 'samee3-reminder',
     data: { url: target },
   }))
