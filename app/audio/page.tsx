@@ -1082,6 +1082,18 @@ export default function AudioPage() {
   const [showReciters, setShowReciters] = useState(false)
   const [showSurahs, setShowSurahs] = useState(false)
   const [showMorePlayer, setShowMorePlayer] = useState(false)
+  // SAMEE3_AUDIO_LITE_V1: Android WebView (the published 1.1.2 app) can have
+  // its renderer killed by memory pressure on this page, which closes the
+  // whole app because 1.1.2 has no onRenderProcessGone handler. Lite mode is
+  // a server-side workaround that needs no app update: staged loading, no
+  // automatic cache scan, no automatic heavy tab restore, paginated lists.
+  const [liteMode, setLiteMode] = useState(false)
+  const liteRef = useRef(false)
+  const [recitersRequested, setRecitersRequested] = useState(false)
+  const [reciterLimit, setReciterLimit] = useState(24)
+  const [surahLimit, setSurahLimit] = useState(30)
+  const [savedLimit, setSavedLimit] = useState(20)
+  const [libraryLimit, setLibraryLimit] = useState(30)
 
   const [loading, setLoading] = useState(true)
   const [recitersLoading, setRecitersLoading] = useState(false)
@@ -1166,8 +1178,13 @@ export default function AudioPage() {
         for (const name of AUDIO_CACHE_NAMES.filter(entry => names.includes(entry))) {
           const cache = await caches.open(name)
 
+          let scanned = 0
           for (const request of await cache.keys()) {
             if (requestId !== indexRequestRef.current) return
+            // Yield regularly so a large offline cache never blocks the
+            // renderer in one long task (Android WebView kill risk).
+            scanned += 1
+            if (scanned % 40 === 0) await new Promise(resolve => setTimeout(resolve, 0))
             if (!/\.mp3(?:$|\?)/i.test(request.url)) continue
 
             // Cache.keys() is metadata-only. Avoid hundreds of Cache.match()
@@ -1201,7 +1218,7 @@ export default function AudioPage() {
     setSavedItems(Array.from(items.values()))
   }, [])
 
-  const loadBaseLibrary = useCallback(async () => {
+  const loadBaseLibrary = useCallback(async (lite = false) => {
     const requestId = ++baseRequestRef.current
     baseAbortRef.current?.abort()
 
@@ -1212,20 +1229,22 @@ export default function AudioPage() {
     setError('')
 
     try {
-      const [riwayatData, surahsData, radiosData] = await Promise.all([
-        fetchJson<{ riwayat: Riwaya[] }>(
-          `${MP3QURAN_API}/riwayat?language=ar`,
-          controller.signal
-        ),
-        fetchJson<{ suwar: Surah[] }>(
-          `${MP3QURAN_API}/suwar?language=ar`,
-          controller.signal
-        ),
-        fetchJson<{ radios: RadioStation[] }>(
-          `${MP3QURAN_API}/radios?language=ar`,
-          controller.signal
-        ).catch(() => ({ radios: [] })),
-      ])
+      // Lite (Android WebView): fetch sequentially and skip the radios list
+      // entirely (it only feeds a counter) to keep peak memory low.
+      const riwayatData = await fetchJson<{ riwayat: Riwaya[] }>(
+        `${MP3QURAN_API}/riwayat?language=ar`,
+        controller.signal
+      )
+      const surahsData = await fetchJson<{ suwar: Surah[] }>(
+        `${MP3QURAN_API}/suwar?language=ar`,
+        controller.signal
+      )
+      const radiosData = lite
+        ? { radios: [] as RadioStation[] }
+        : await fetchJson<{ radios: RadioStation[] }>(
+            `${MP3QURAN_API}/radios?language=ar`,
+            controller.signal
+          ).catch(() => ({ radios: [] as RadioStation[] }))
 
       if (requestId !== baseRequestRef.current || controller.signal.aborted) return
 
@@ -1374,17 +1393,32 @@ export default function AudioPage() {
   )
 
   useEffect(() => {
-    void loadBaseLibrary()
-    // Defer Cache API scanning until after the first paint.
-    // Scan the offline cache only when the browser is idle (and never in the
-    // first seconds): on Android WebView this competed with first paint and
-    // the renderer was killed, closing the whole app on library open.
+    // Detect the published Android app's WebView (and other low-memory
+    // devices) before doing any heavy work.
+    const ua = navigator.userAgent || ''
+    const deviceMemory = (navigator as Navigator & { deviceMemory?: number }).deviceMemory
+    const lite = /Android/i.test(ua) && (/\bwv\b/i.test(ua) || /Version\/[\d.]+/i.test(ua))
+      || (typeof deviceMemory === 'number' && deviceMemory > 0 && deviceMemory <= 2)
+    liteRef.current = lite
+    setLiteMode(lite)
+
     let offlineIndexTimer = 0
-    const scheduleOfflineIndex = () => { void loadOfflineIndex() }
-    if (typeof window.requestIdleCallback === 'function') {
-      offlineIndexTimer = window.requestIdleCallback(scheduleOfflineIndex, { timeout: 8000 })
+    let bootTimer = 0
+    if (lite) {
+      // Let the light shell paint first, then load lists sequentially.
+      // No automatic offline-cache scan at all in lite mode: it runs only
+      // when the user opens «المحفوظ على الجهاز» (that button already
+      // triggers loadOfflineIndex). This removes the main renderer-kill
+      // trigger on the published 1.1.2 app without needing an app update.
+      bootTimer = window.setTimeout(() => { void loadBaseLibrary(true) }, 350)
     } else {
-      offlineIndexTimer = window.setTimeout(scheduleOfflineIndex, 4000)
+      void loadBaseLibrary()
+      const scheduleOfflineIndex = () => { void loadOfflineIndex() }
+      if (typeof window.requestIdleCallback === 'function') {
+        offlineIndexTimer = window.requestIdleCallback(scheduleOfflineIndex, { timeout: 8000 })
+      } else {
+        offlineIndexTimer = window.setTimeout(scheduleOfflineIndex, 4000)
+      }
     }
 
     try {
@@ -1405,7 +1439,11 @@ export default function AudioPage() {
         surah: Number(quranSaved.surah || saved.surah) || undefined,
       }
 
-      if (saved.tab === 'alafasy') {
+      if (lite) {
+        // Never auto-restore a heavy tab in lite mode; start on the light
+        // Quran tab and let the user open sections deliberately.
+        setActiveTab('quran')
+      } else if (saved.tab === 'alafasy') {
         setActiveTab('alafasy')
       } else if (['ruqyah', 'khutbah', 'sunnah'].includes(saved.tab ?? '')) {
         const tab = saved.tab as Exclude<TabKey, 'quran'>
@@ -1426,7 +1464,7 @@ export default function AudioPage() {
     } catch {}
 
     contextReady.current = true
-    return () => { if (typeof window.cancelIdleCallback === 'function') window.cancelIdleCallback(offlineIndexTimer); window.clearTimeout(offlineIndexTimer) }
+    return () => { if (typeof window.cancelIdleCallback === 'function') window.cancelIdleCallback(offlineIndexTimer); window.clearTimeout(offlineIndexTimer); window.clearTimeout(bootTimer) }
   }, [loadBaseLibrary, loadOfflineIndex, loadLibraryContent])
 
   useEffect(() => {
@@ -1484,7 +1522,8 @@ export default function AudioPage() {
     setSelectedReciter(reciter)
     setSelectedMoshaf(moshaf)
     setShowReciters(false)
-    setShowSurahs(true)
+    // Lite: do not auto-open the 114-surah grid on entry.
+    setShowSurahs(!liteRef.current)
   }, [reciters, selectedRiwaya, activeTab])
 
   useEffect(() => {
@@ -1523,6 +1562,9 @@ export default function AudioPage() {
 
   useEffect(() => {
     if (!selectedRiwaya) return
+    // Lite: do not fetch/process the full reciters catalog until the user
+    // actually opens the reciter picker (or a previous selection exists).
+    if (liteMode && !recitersRequested && !rememberedSelection.current?.reciter) return
 
     const activeRiwaya = selectedRiwaya
     let cancelled = false
@@ -1566,20 +1608,22 @@ export default function AudioPage() {
         for (const extra of extraRecitersForRiwaya(activeRiwaya)) {
           if (!nextReciters.some(existing => existing.id === extra.id)) nextReciters.push(extra)
         }
+        // Precompute favorite ranks once instead of normalizing names inside
+        // every sort comparison (long main-thread task on weak WebViews).
+        const favoriteNeedles = FAVORITE_RECITER_NAMES.map(name => normalizeArabic(name))
+        const favoriteRank = new Map<number, number>()
+        for (const reciter of nextReciters) {
+          const normalized = normalizeArabic(reciter.name)
+          favoriteRank.set(reciter.id, favoriteNeedles.findIndex(name => normalized.includes(name)))
+        }
         nextReciters.sort((a, b) => {
           if (a.id === 9000123) return -1
           if (b.id === 9000123) return 1
-          const aIndex = FAVORITE_RECITER_NAMES.findIndex(name =>
-            normalizeArabic(a.name).includes(normalizeArabic(name))
-          )
-          const bIndex = FAVORITE_RECITER_NAMES.findIndex(name =>
-            normalizeArabic(b.name).includes(normalizeArabic(name))
-          )
-
+          const aIndex = favoriteRank.get(a.id) ?? -1
+          const bIndex = favoriteRank.get(b.id) ?? -1
           if (aIndex !== -1 && bIndex === -1) return -1
           if (aIndex === -1 && bIndex !== -1) return 1
           if (aIndex !== -1 && bIndex !== -1) return aIndex - bIndex
-
           return a.name.localeCompare(b.name, 'ar')
         })
 
@@ -1602,7 +1646,7 @@ export default function AudioPage() {
       cancelled = true
       controller.abort()
     }
-  }, [selectedRiwaya])
+  }, [selectedRiwaya, liteMode, recitersRequested])
 
   const supportedSurahIds = useMemo(() => {
     if (!selectedMoshaf?.surah_list) return new Set<number>()
@@ -1701,6 +1745,8 @@ export default function AudioPage() {
     setSearch('')
     setRiwayaSearch('')
     setShowRiwayat(false)
+    setRecitersRequested(true)
+    setReciterLimit(24)
     setShowReciters(true)
     setShowSurahs(false)
   }
@@ -1724,6 +1770,7 @@ export default function AudioPage() {
     setSelectedMoshaf(moshaf)
     setSelectedSurah(null)
     setSearch('')
+    setSurahLimit(30)
     setShowReciters(false)
     setShowSurahs(true)
   }
@@ -2163,7 +2210,7 @@ export default function AudioPage() {
   return (
     <div className="min-h-screen bg-mushaf-paper pb-44" dir="rtl">
 
-      <header className="sticky top-0 z-40 border-b border-mushaf-border/25 bg-mushaf-paper/90 backdrop-blur-xl">
+      <header className={`sticky top-0 z-40 border-b border-mushaf-border/25 ${liteMode ? 'bg-mushaf-paper' : 'bg-mushaf-paper/90 backdrop-blur-xl'}`}>
         <div className="mx-auto flex max-w-7xl items-center gap-3 px-4 py-4">
           <Link href="/" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white text-mushaf-teal shadow-sm" aria-label="العودة للرئيسية">
             <ChevronRight size={23} />
@@ -2195,8 +2242,10 @@ export default function AudioPage() {
         )}
 
         <section className="relative overflow-hidden rounded-[2rem] border border-mushaf-gold/20 bg-gradient-to-br from-[#175E67] via-[#124A51] to-[#0D383E] p-5 text-white shadow-[0_20px_60px_rgba(13,56,62,0.18)] sm:p-7">
-          <div className="absolute -right-24 -top-24 h-64 w-64 rounded-full bg-white/5 blur-3xl" />
-          <div className="absolute -bottom-24 -left-20 h-64 w-64 rounded-full bg-mushaf-gold/10 blur-3xl" />
+          {!liteMode && (<>
+            <div className="absolute -right-24 -top-24 h-64 w-64 rounded-full bg-white/5 blur-3xl" />
+            <div className="absolute -bottom-24 -left-20 h-64 w-64 rounded-full bg-mushaf-gold/10 blur-3xl" />
+          </>)}
 
           <div className="relative z-10 grid items-center gap-6 lg:grid-cols-[auto_1fr_auto]">
             <div className="flex justify-center">
@@ -2237,7 +2286,7 @@ export default function AudioPage() {
 
               <div className="rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-center">
                 <p className="text-[10px] text-white/50">الإذاعات</p>
-                <p className="mt-1 text-lg font-black">{arabicDigits(radios.length)}</p>
+                <p className="mt-1 text-lg font-black">{radios.length ? arabicDigits(radios.length) : '—'}</p>
               </div>
             </div>
           </div>
@@ -2259,7 +2308,7 @@ export default function AudioPage() {
 
           {showSaved && (savedItems.length ? (
             <div className="mt-4 grid max-h-[32rem] gap-3 overflow-y-auto sm:grid-cols-2">
-              {savedItems.map(item => {
+              {savedItems.slice(0, savedLimit).map(item => {
                 const identity = item.audioUrl || offlineKeyFor(item)
                 const active = player && (player.audioUrl || offlineKeyFor(player)) === identity
 
@@ -2292,6 +2341,11 @@ export default function AudioPage() {
                   </article>
                 )
               })}
+              {savedItems.length > savedLimit && (
+                <button type="button" onClick={() => setSavedLimit(value => value + 20)} className="rounded-2xl bg-mushaf-paper py-3 text-sm font-black text-mushaf-teal sm:col-span-2">
+                  عرض المزيد من المحفوظ ({arabicDigits(savedItems.length - savedLimit)} متبقٍ)
+                </button>
+              )}
             </div>
           ) : (
             <p className="mt-4 text-sm leading-7 text-gray-500">لا توجد ملفات ظاهرة في المخزن. اتصل بالإنترنت، واختر تسجيلًا ثم اضغط «حفظ دون نت». النسخ القديمة لم تُحذف.</p>
@@ -2475,6 +2529,7 @@ export default function AudioPage() {
                     setLibraryLoading(false)
                     if (tab === 'alafasy') appAudio.element()?.pause()
                     setActiveTab(tab)
+                    setLibraryLimit(30)
                     setSearch('')
                     setShowRiwayat(false)
                     setShowReciters(false)
@@ -2638,7 +2693,7 @@ export default function AudioPage() {
               <button
                 type="button"
                 disabled={!selectedRiwaya || recitersLoading}
-                onClick={() => { setShowReciters(value => !value); setShowRiwayat(false); setShowSurahs(false) }}
+                onClick={() => { setRecitersRequested(true); setShowReciters(value => !value); setShowRiwayat(false); setShowSurahs(false) }}
                 className="flex w-full items-center justify-between gap-3 rounded-2xl border border-mushaf-border/40 bg-white p-4 text-right shadow-sm transition hover:border-mushaf-teal disabled:cursor-not-allowed disabled:opacity-50"
               >
                 <div className="flex min-w-0 items-center gap-3">
@@ -2660,14 +2715,14 @@ export default function AudioPage() {
                     <Search size={18} className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400" />
                     <input
                       value={search}
-                      onChange={(event: ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setSearch(event.target.value)}
+                      onChange={(event: ChangeEvent<HTMLInputElement | HTMLSelectElement>) => { setSearch(event.target.value); setReciterLimit(24) }}
                       placeholder="ابحث باسم الشيخ..."
                       className="w-full rounded-2xl bg-mushaf-paper py-3 pl-4 pr-11 text-sm font-bold outline-none"
                     />
                   </div>
 
                   <div className="grid max-h-[560px] grid-cols-2 gap-3 overflow-y-auto sm:grid-cols-3 lg:grid-cols-5">
-                    {visibleReciters.map(reciter => {
+                    {visibleReciters.slice(0, reciterLimit).map(reciter => {
                       const active = selectedReciter?.id === reciter.id
 
                       return (
@@ -2689,6 +2744,11 @@ export default function AudioPage() {
                   </div>
 
                   {visibleReciters.length === 0 && <div className="py-10 text-center font-bold text-gray-400">لا يوجد قارئ بهذا الاسم.</div>}
+                  {visibleReciters.length > reciterLimit && (
+                    <button type="button" onClick={() => setReciterLimit(value => value + 24)} className="mt-3 w-full rounded-2xl bg-mushaf-paper py-3 text-sm font-black text-mushaf-teal">
+                      عرض المزيد من القراء ({arabicDigits(visibleReciters.length - reciterLimit)} متبقٍ)
+                    </button>
+                  )}
                 </div>
               )}
             </section>
@@ -2730,14 +2790,14 @@ export default function AudioPage() {
                     <Search size={18} className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400" />
                     <input
                       value={surahSearch}
-                      onChange={(event: ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setSurahSearch(event.target.value)}
+                      onChange={(event: ChangeEvent<HTMLInputElement | HTMLSelectElement>) => { setSurahSearch(event.target.value); setSurahLimit(30) }}
                       placeholder="ابحث باسم السورة..."
                       className="w-full rounded-2xl bg-mushaf-paper py-3 pl-4 pr-11 text-sm font-bold outline-none"
                     />
                   </div>
 
                   <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                    {visibleSurahs.map(surah => {
+                    {visibleSurahs.slice(0, surahLimit).map(surah => {
                       const active = selectedSurah?.id === surah.id
                       const playing = player?.kind === 'quran' &&
                         player.surahId === surah.id &&
@@ -2809,6 +2869,11 @@ export default function AudioPage() {
                       )
                     })}
                   </div>
+                  {visibleSurahs.length > surahLimit && (
+                    <button type="button" onClick={() => setSurahLimit(value => value + 30)} className="mt-3 w-full rounded-2xl bg-mushaf-paper py-3 text-sm font-black text-mushaf-teal">
+                      عرض المزيد من السور ({arabicDigits(visibleSurahs.length - surahLimit)} متبقية)
+                    </button>
+                  )}
                 </div>
               )}
             </section>
@@ -3093,7 +3158,7 @@ export default function AudioPage() {
                         </div>
 
                         <div className="grid gap-3 lg:grid-cols-2">
-                          {sunnahExtras.slice(0, 60).map(item => (
+                          {sunnahExtras.slice(0, 30).map(item => (
                             <div key={item.id} className="rounded-3xl border border-mushaf-border/30 bg-white p-4 shadow-sm">
                               <div className="flex items-center gap-3">
                                 <div className="h-14 w-14 shrink-0">
@@ -3143,7 +3208,7 @@ export default function AudioPage() {
                     ) : (
                       <>
                         <div className="grid gap-3 lg:grid-cols-2">
-                          {filteredLibraryItems.map(item => {
+                          {filteredLibraryItems.slice(0, libraryLimit).map(item => {
                             const playing = player?.kind === 'library' && player.libraryId === item.id
 
                             const libraryPlayer: PlayerItem = {
@@ -3193,10 +3258,15 @@ export default function AudioPage() {
                           })}
                         </div>
 
+                        {filteredLibraryItems.length > libraryLimit && (
+                          <button type="button" onClick={() => setLibraryLimit(value => value + 30)} className="mt-4 w-full rounded-2xl bg-mushaf-paper py-3 text-sm font-black text-mushaf-teal">
+                            عرض المزيد ({arabicDigits(filteredLibraryItems.length - libraryLimit)} متبقٍ)
+                          </button>
+                        )}
                         {sunnahHasMore && (
                           <button
                             type="button"
-                            onClick={() => void loadLibraryContent('sunnah', selectedSunnahBookId || undefined, sunnahNextStart, true)}
+                            onClick={() => { setLibraryLimit(value => value + 50); void loadLibraryContent('sunnah', selectedSunnahBookId || undefined, sunnahNextStart, true) }}
                             disabled={libraryLoading}
                             className="mt-4 flex w-full items-center justify-center gap-2 rounded-2xl border border-mushaf-border/30 bg-white py-3 text-sm font-black text-mushaf-teal disabled:opacity-50"
                           >
@@ -3287,7 +3357,7 @@ export default function AudioPage() {
                   </div>
                 ) : (
                   <div className="mt-5 grid gap-3 lg:grid-cols-2">
-                    {filteredLibraryItems.map(item => {
+                    {filteredLibraryItems.slice(0, libraryLimit).map(item => {
                       const libraryPlayer: PlayerItem = {
                         kind: 'library',
                         title: item.title,
@@ -3344,11 +3414,16 @@ export default function AudioPage() {
                   </div>
                 )}
 
+                {filteredLibraryItems.length > libraryLimit && (
+                  <button type="button" onClick={() => setLibraryLimit(value => value + 30)} className="mx-auto mt-5 flex items-center gap-2 rounded-2xl bg-mushaf-paper px-6 py-3 text-sm font-black text-mushaf-teal">
+                    عرض المزيد ({arabicDigits(filteredLibraryItems.length - libraryLimit)} متبقٍ)
+                  </button>
+                )}
                 {khutbahScholarId && khutbahHasMore && (
                   <button
                     type="button"
                     disabled={libraryLoading}
-                    onClick={() => void loadLibraryContent('khutbah', khutbahScholarId, khutbahNextPage, true)}
+                    onClick={() => { setLibraryLimit(value => value + 50); void loadLibraryContent('khutbah', khutbahScholarId, khutbahNextPage, true) }}
                     className="mx-auto mt-5 flex items-center gap-2 rounded-2xl bg-mushaf-teal px-6 py-3 text-sm font-bold text-white disabled:opacity-50"
                   >
                     {libraryLoading ? <Loader2 size={18} className="animate-spin" /> : <ChevronDown size={18} />}
