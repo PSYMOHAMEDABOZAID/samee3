@@ -1,11 +1,14 @@
 // SAMEE3_AUDIO_LIBRARY_STABLE_V1: update service-worker code; never delete audio caches.
 try { importScripts('/sw-build.js') } catch (_) { /* offline first installation */ }
-const SW_VERSION = 'samee3-sw-v20-' + (self.SAMEE3_BUILD_ID || 'fallback')
+const SW_VERSION = 'samee3-sw-v21-' + (self.SAMEE3_BUILD_ID || 'fallback')
 
 const SHELL_CACHE = `${SW_VERSION}-shell`
 const NAV_CACHE = `${SW_VERSION}-navigation`
 const ASSET_CACHE = `${SW_VERSION}-assets`
 const RSC_CACHE = `${SW_VERSION}-rsc`
+// Exact reminder content (hadith/ayah/prayer) cached at push time so a tap
+// opens it even offline. Persistent across SW versions; never auto-deleted.
+const NOTIF_CACHE = 'samee3-notification-content-v1'
 
 // These names are shared with the existing app.
 const MUSHAF_PAGE_CACHE = 'samee3-mushaf-pages-v2'
@@ -655,6 +658,30 @@ function samePathKey(url) {
   ).href
 }
 
+
+function escapeHtml(value) {
+  return String(value).replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
+}
+function notificationKey(target) {
+  return new URL('/__samee3_notification?target=' + encodeURIComponent(target), self.location.origin).href
+}
+function notificationDocument(title, body, target) {
+  return new Response(`<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtml(title)}</title><style>body{font-family:system-ui,sans-serif;background:#f7f3ea;color:#173f35;margin:0;padding:24px}main{max-width:640px;margin:auto;background:#fff;border:1px solid #ddd1b9;border-radius:24px;padding:28px}h1{font-size:22px}p{font-size:20px;line-height:2.2;white-space:pre-wrap}a{display:inline-block;margin-top:16px;color:#194f43;font-weight:700}</style></head><body><main><h1>${escapeHtml(title)}</h1><p>${escapeHtml(body)}</p><a href="${escapeHtml(target)}">فتح في سميع</a></main></body></html>`,
+    { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' } })
+}
+async function cacheNotificationContent(title, body, target) {
+  try {
+    const cache = await caches.open(NOTIF_CACHE)
+    await cache.put(notificationKey(target), notificationDocument(title, body, target))
+  } catch (_) { /* Notification still shows without offline copy. */ }
+}
+async function cachedNotificationContent(url) {
+  try {
+    const cache = await caches.open(NOTIF_CACHE)
+    return await cache.match(notificationKey(url.pathname + url.search), { ignoreVary: true })
+  } catch (_) { return undefined }
+}
+
 async function shellPage(request, url) {
   const key = samePathKey(url)
 
@@ -664,7 +691,8 @@ async function shellPage(request, url) {
       key,
     )
 
-    return saved || offlineDocument()
+    // Exact tapped reminder content wins offline over a generic shell.
+    return (await cachedNotificationContent(url)) || saved || offlineDocument()
   }
 
   try {
@@ -1114,8 +1142,8 @@ self.addEventListener(
         )
       } else {
         event.respondWith(
-          fetch(request).catch(
-            () => offlineDocument(),
+          fetch(request).catch(async () =>
+            (await cachedNotificationContent(url)) || offlineDocument(),
           ),
         )
       }
@@ -1347,8 +1375,11 @@ self.addEventListener('push', (event) => {
     const link = new URL(intended, self.location.origin)
     if (link.origin === self.location.origin && !link.username && !link.password && link.pathname.startsWith('/') && !link.pathname.startsWith('//') && link.href.length < 1300) target = link.pathname + link.search + link.hash
   } catch (_) {}
-  event.waitUntil(self.registration.showNotification(title, {
-    body: typeof notification.body === 'string' ? notification.body.slice(0, 700) : 'حان موعد تذكيرك من سميع',
+  const body = typeof notification.body === 'string' ? notification.body.slice(0, 700) : 'حان موعد تذكيرك من سميع'
+  event.waitUntil((async () => {
+    await cacheNotificationContent(title, body, target)
+    await self.registration.showNotification(title, {
+    body,
     icon: '/icon-192.png', badge: '/icon-192.png', dir: 'rtl', lang: 'ar',
     // Explicitly non-silent so iOS plays the alert sound (subject to the
     // device's notification/silent-switch settings); renotify re-alerts
@@ -1356,7 +1387,8 @@ self.addEventListener('push', (event) => {
     silent: false, renotify: true,
     tag: typeof notification.tag === 'string' ? notification.tag.slice(0, 100) : 'samee3-reminder',
     data: { url: target },
-  }))
+    })
+  })())
 })
 self.addEventListener('notificationclick', (event) => {
   event.notification.close()
