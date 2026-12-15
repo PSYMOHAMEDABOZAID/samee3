@@ -19,8 +19,12 @@ export function webPushPayload(event: PushMessage, configuredOrigin?: string) {
   if (target.href.length > 600) target = new URL('/notifications', origin)
   const make = () => ({
     web_push: 8030,
-    // Immutable display does not need to start service-worker JavaScript.
-    mutable: false,
+    // Mutable so the service worker displays it via showNotification with
+    // silent:false/renotify. Immutable declarative display on iOS arrives
+    // without alert sound even though silent:false is declared; the local
+    // test (also showNotification) sounds, which isolates the display path.
+    // Safari falls back to the declarative notification if the worker fails.
+    mutable: true,
     notification: {
       title, body, tag, dir: 'rtl' as const, lang: 'ar', silent: false, renotify: true,
       navigate: target.href, icon: new URL('/icon-192.png', origin).href,
