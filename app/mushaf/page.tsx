@@ -1114,6 +1114,12 @@ function savedServerForReciter(
 }
 
 const samee3AudioCacheInFlight = new Map<string, Promise<boolean>>()
+// Auto-caching must never compete with playback: long collected surahs are
+// 35-105MB (Al-Ma'idah alone is ~45MB), and downloading the current AND next
+// surah in full while streaming made iOS terminate the installed web app.
+// Explicit downloads from the audio library are unaffected.
+const SAMEE3_AUTO_CACHE_MAX_BYTES = 20 * 1024 * 1024
+let samee3AudioCacheQueue: Promise<unknown> = Promise.resolve()
 
 async function cacheAudioForOffline(networkUrl: string): Promise<boolean> {
   if (!networkUrl || /^blob:/i.test(networkUrl) || typeof caches === 'undefined' || isBrowserOffline()) {
@@ -1123,9 +1129,13 @@ async function cacheAudioForOffline(networkUrl: string): Promise<boolean> {
   const pending = samee3AudioCacheInFlight.get(networkUrl)
   if (pending) return pending
 
-  const task = cacheAudioForOfflineOnce(networkUrl).finally(() => {
-    samee3AudioCacheInFlight.delete(networkUrl)
-  })
+  // Serialize: one background download at a time, never current+next together.
+  const task = samee3AudioCacheQueue
+    .then(() => cacheAudioForOfflineOnce(networkUrl))
+    .finally(() => {
+      samee3AudioCacheInFlight.delete(networkUrl)
+    })
+  samee3AudioCacheQueue = task.catch(() => false)
   samee3AudioCacheInFlight.set(networkUrl, task)
   return task
 }
@@ -1142,6 +1152,21 @@ async function cacheAudioForOfflineOnce(networkUrl: string): Promise<boolean> {
       }
     }
     const cache = await caches.open(SAMEE3_AUDIO_CACHE_NAME)
+
+    // Skip automatic caching of long recordings entirely; streaming with
+    // byte ranges is enough and keeps iOS from killing the web app.
+    try {
+      const probe = await fetch(networkUrl, {
+        headers: { Range: 'bytes=0-0' }, credentials: 'omit', cache: 'no-store',
+      })
+      const rangeTotal = Number((probe.headers.get('Content-Range') || '').split('/')[1] || 0)
+      const declared = rangeTotal || Number(probe.headers.get('Content-Length') || 0)
+      await probe.body?.cancel().catch(() => {})
+      if (!declared || declared > SAMEE3_AUTO_CACHE_MAX_BYTES) return false
+    } catch {
+      // Unknown size: do not risk a huge background download during playback.
+      return false
+    }
 
     /*
      * المسار الأول: استجابة CORS كاملة يمكن إعادة استخدامها كـBlob URL.
