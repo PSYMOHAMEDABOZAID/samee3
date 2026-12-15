@@ -29,6 +29,7 @@ import AppDownloadsCard from '@/components/AppDownloadsCard'
 import GooglePlayBadge from '@/components/GooglePlayBadge'
 import DarkModeCard from '@/components/DarkModeCard'
 import { APP_BUILD_ID } from '@/lib/app-version'
+import { ALAFASY_COLLECTED_MOSHAF_ID, ALAFASY_COLLECTED_NAME, ALAFASY_COLLECTED_RECITER_ID } from '@/lib/quran/alafasy-collected'
 import { db } from '@/lib/firebase'
 import { doc, getDoc, getDocFromCache } from 'firebase/firestore'
 
@@ -230,19 +231,17 @@ function buildContinueHref(
     params.set('riwaya', progress.lastReadRiwayaId)
   }
 
-  if (progress.lastReadReciterId) {
-    params.set('reciterId', progress.lastReadReciterId)
-  }
-
-  if (progress.lastReadReciterName) {
-    params.set('reciterName', progress.lastReadReciterName)
-  }
-
-  if (progress.lastReadMoshafId) {
-    params.set(
-      'moshafId',
-      String(progress.lastReadMoshafId),
-    )
+  // الافتراضي القديم (123) يُرحَّل للمصحف المجمع الافتراضي الجديد.
+  const legacyDefault = progress.lastReadReciterId === '123' &&
+    (!progress.lastReadRiwayaId || progress.lastReadRiwayaId === 'hafs')
+  if (legacyDefault) {
+    params.set('reciterId', String(ALAFASY_COLLECTED_RECITER_ID))
+    params.set('reciterName', ALAFASY_COLLECTED_NAME)
+    params.set('moshafId', String(ALAFASY_COLLECTED_MOSHAF_ID))
+  } else {
+    if (progress.lastReadReciterId) params.set('reciterId', progress.lastReadReciterId)
+    if (progress.lastReadReciterName) params.set('reciterName', progress.lastReadReciterName)
+    if (progress.lastReadMoshafId) params.set('moshafId', String(progress.lastReadMoshafId))
   }
 
   if (progress.lastReadSurahNumber) {
