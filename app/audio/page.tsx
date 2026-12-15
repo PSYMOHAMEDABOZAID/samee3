@@ -19,7 +19,10 @@ import {
 } from 'react'
 import Link from 'next/link'
 // SAMEE3_ALAFASY_TAB_IN_AUDIO_V1
-import AlafasyRiwayatContent from './alafasy-riwayat/AlafasyRiwayatContent'
+import dynamic from 'next/dynamic'
+// Lazy: keep the Alafasy riwayat player out of the audio library's first load
+// (heavy pages crashed the Android WebView renderer on open).
+const AlafasyRiwayatContent = dynamic(() => import('./alafasy-riwayat/AlafasyRiwayatContent'), { ssr: false })
 import {
   ArrowDownToLine,
   ArrowRight,
@@ -1373,9 +1376,16 @@ export default function AudioPage() {
   useEffect(() => {
     void loadBaseLibrary()
     // Defer Cache API scanning until after the first paint.
-    const offlineIndexTimer = window.setTimeout(() => {
-      void loadOfflineIndex()
-    }, 950)
+    // Scan the offline cache only when the browser is idle (and never in the
+    // first seconds): on Android WebView this competed with first paint and
+    // the renderer was killed, closing the whole app on library open.
+    let offlineIndexTimer = 0
+    const scheduleOfflineIndex = () => { void loadOfflineIndex() }
+    if (typeof window.requestIdleCallback === 'function') {
+      offlineIndexTimer = window.requestIdleCallback(scheduleOfflineIndex, { timeout: 8000 })
+    } else {
+      offlineIndexTimer = window.setTimeout(scheduleOfflineIndex, 4000)
+    }
 
     try {
       const saved = JSON.parse(localStorage.getItem('samee3_audio_view_v2') || '{}') as {
@@ -1416,7 +1426,7 @@ export default function AudioPage() {
     } catch {}
 
     contextReady.current = true
-    return () => window.clearTimeout(offlineIndexTimer)
+    return () => { if (typeof window.cancelIdleCallback === 'function') window.cancelIdleCallback(offlineIndexTimer); window.clearTimeout(offlineIndexTimer) }
   }, [loadBaseLibrary, loadOfflineIndex, loadLibraryContent])
 
   useEffect(() => {
