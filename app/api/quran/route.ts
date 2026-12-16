@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { gunzipSync } from 'node:zlib'
 import { juzForAyah, type VerseLocation } from '@/lib/quran/reading-map'
+import { edgeCacheMatch, edgeCachePut } from '@/lib/server/edge-cache'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -701,6 +702,15 @@ export async function GET(
     )
   }
 
+  // Page/index payloads are immutable per riwaya. Check the Workers Cache
+  // API before loadMushaf() so repeats never fetch/parse the whole corpus
+  // (cold isolates spiked past the free plan's 10ms CPU limit).
+  const cachePath = indexRequested
+    ? `quran/v1/${riwayaParam}/index`
+    : `quran/v1/${riwayaParam}/page/${page}`
+  const cached = await edgeCacheMatch(cachePath)
+  if (cached) return cached
+
   try {
     const mushaf =
       await loadMushaf(
@@ -723,9 +733,11 @@ export async function GET(
         }
       }
       locations.sort((a, b) => a.surah - b.surah || a.ayah - b.ayah)
-      return NextResponse.json({ success: true, riwaya: riwayaParam, locations }, {
+      const indexResult = NextResponse.json({ success: true, riwaya: riwayaParam, locations }, {
         headers: createJsonHeaders(86400),
       })
+      await edgeCachePut(cachePath, indexResult)
+      return indexResult
     }
 
     const ayahs =
@@ -759,7 +771,7 @@ export async function GET(
       )
     }
 
-    return NextResponse.json(
+    const result = NextResponse.json(
       {
         success: true,
 
@@ -778,9 +790,11 @@ export async function GET(
       {
         status: 200,
         headers:
-          createJsonHeaders(3600),
+          createJsonHeaders(86400),
       },
     )
+    await edgeCachePut(cachePath, result)
+    return result
   } catch (error) {
     console.error(
       'QURAN API ERROR:',
