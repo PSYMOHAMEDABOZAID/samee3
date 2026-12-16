@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import index from '@/data/mushaf/index.json'
+import { edgeCacheMatch, edgeCachePut } from '@/lib/server/edge-cache'
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 type PrintedRiwaya = 'hafs' | 'warsh' | 'qalun' | 'douri' | 'shubah'
@@ -146,6 +147,13 @@ export async function GET(request: NextRequest) {
   // =========================================================
 
   if (isPrintedRiwaya(riwaya)) {
+    // Printed pages are immutable. Serve repeats from the Workers Cache API
+    // instead of re-fetching/regexing/stringifying a ~622KB SVG every time
+    // (median 18ms CPU, the main source of exceededCpu kills).
+    const cachePath = `mushaf-svg/v1/${riwaya}/${page}`
+    const cached = await edgeCacheMatch(cachePath)
+    if (cached) return cached
+
     const edition = EDITIONS[riwaya]
     const filename = `${String(page).padStart(3, '0')}.svg`
     const url = `${BASE_URL}/${edition}/${filename}`
@@ -159,12 +167,13 @@ export async function GET(request: NextRequest) {
     try {
       const response = await fetch(url, {
         method: 'GET',
-        cache: 'force-cache',
+        // Let Cloudflare's edge cache the immutable upstream SVG too.
+        cf: { cacheEverything: true, cacheTtl: 31536000 },
         signal: controller.signal,
         headers: {
           Accept: 'image/svg+xml,text/plain;q=0.9,*/*;q=0.8',
         },
-      })
+      } as RequestInit)
 
       if (!response.ok) {
         return NextResponse.json(
@@ -199,7 +208,7 @@ export async function GET(request: NextRequest) {
         page,
       )
 
-      return NextResponse.json(
+      const result = NextResponse.json(
         {
           success: true,
           mode: 'printed-svg',
@@ -219,6 +228,8 @@ export async function GET(request: NextRequest) {
           },
         },
       )
+      await edgeCachePut(cachePath, result)
+      return result
     } catch (error) {
       const isAbort =
         error instanceof DOMException &&

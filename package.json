@@ -27,8 +27,8 @@
     "test:adhkar-experience": "node --test scripts/adhkar-experience.test.cjs",
     "test:web-push": "node --test scripts/web-push-delivery.test.cjs",
     "test:adhkar-media": "node --test scripts/adhkar-media-session.test.cjs scripts/adhkar-sdk.test.cjs",
-    "deploy:cf": "npx --yes @opennextjs/cloudflare@1 build && npx --yes @opennextjs/cloudflare@1 deploy",
-    "preview:cf": "npx --yes @opennextjs/cloudflare@1 build && npx --yes @opennextjs/cloudflare@1 preview"
+    "deploy:cf": "opennextjs-cloudflare build && opennextjs-cloudflare deploy",
+    "preview:cf": "opennextjs-cloudflare build && opennextjs-cloudflare preview"
   },
   "dependencies": {
     "@quran.ws/text": "^0.1.0",
@@ -36,7 +36,7 @@
     "firebase-admin": "14.5.0",
     "jszip": "^3.10.1",
     "lucide-react": "^0.468.0",
-    "next": "16.4.3",
+    "next": "16.4.6",
     "pdfjs-dist": "5.4.296",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
@@ -44,6 +44,7 @@
   },
   "devDependencies": {
     "@firebase/rules-unit-testing": "^6.0.0",
+    "@opennextjs/cloudflare": "^1.21.0",
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
@@ -51,7 +52,8 @@
     "autoprefixer": "^10.0.1",
     "postcss": "8.5.31",
     "tailwindcss": "^3.3.0",
-    "typescript": "^5"
+    "typescript": "^5",
+    "wrangler": "^4.174.0"
   },
   "overrides": {
     "postcss": "8.5.31",
