@@ -25,6 +25,7 @@ export const metadata: Metadata = {
   keywords: ['مصحف سميع', 'القرآن الكريم كاملا', 'المصحف', 'قرآن', 'روايات القرآن السبع', 'تلاوات القرآن', 'استماع القرآن', 'أذكار الصباح والمساء', 'مواقيت الصلاة', 'أحاديث', 'حفظ القرآن', 'ورد يومي', 'تحميل القرآن'],
   authors: [{ name: 'مصحف سميع' }], creator: 'مصحف سميع', publisher: 'مصحف سميع',
   robots: { index: true, follow: true },
+  verification: { google: 'qrE4ccZqX_xQa2U1ZyFkBdLbonkikdt8X4sVLPxF2w8' },
   icons: {
     apple: [{ url: `/apple-touch-icon.png?v=${iconVersion}`, sizes: '180x180', type: 'image/png' }],
     icon: [
