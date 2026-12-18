@@ -1,4 +1,12 @@
+import type { Metadata } from 'next'
 import { Suspense, type ReactNode } from 'react'
+
+export const metadata: Metadata = {
+  title: 'قراءة الأذكار',
+  description: 'اقرأ أذكار الصباح والمساء والنوم والاستيقاظ كاملة مع التكرار والصوت.',
+  alternates: { canonical: '/adhkar/read' },
+  openGraph: { title: 'قراءة الأذكار | مصحف سميع', url: '/adhkar/read' },
+}
 import AdhkarQuickPlayModes from '@/components/adhkar/AdhkarQuickPlayModes'
 
 /** Add quick listening choices without replacing or removing the existing reader. */

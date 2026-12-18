@@ -45,7 +45,7 @@ git commit -m "Improve adhkar lock-screen playback, recordings and public API" &
 
 ```javascript
 const response = await fetch(
-  'https://samee3.vercel.app/api/adhkar/v1/items' +
+  'https://samee3.pmz-app.workers.dev/api/adhkar/v1/items' +
   '?format=simple&reciter=mishary-alafasy&category=1&section=morning'
 );
 const data = await response.json();

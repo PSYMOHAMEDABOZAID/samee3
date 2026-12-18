@@ -7,7 +7,7 @@ const examples = {
   html: `<button id="play" disabled>تشغيل الذكر</button>
 <p id="dhikr"></p>
 <script type="module">
-const url = 'https://samee3.vercel.app/api/adhkar/v1/items'
+const url = 'https://samee3.pmz-app.workers.dev/api/adhkar/v1/items'
   + '?format=simple&reciter=hamad-al-drehem&category=1&limit=100';
 const response = await fetch(url);
 if (!response.ok) throw new Error('تعذر تحميل الأذكار');
@@ -22,7 +22,7 @@ button.onclick = () => audio.play();
 console.log(first.startMs, first.endMs, first.repeatCount, first.rightsId);
 </script>`,
   sdk: `import { Samee3Adhkar } from
-  'https://samee3.vercel.app/adhkar-sdk/v1/index.js';
+  'https://samee3.pmz-app.workers.dev/adhkar-sdk/v1/index.js';
 
 const api = new Samee3Adhkar();
 const { reciters } = await api.readers();
@@ -43,7 +43,7 @@ for await (const item of api.allItems({ reciter: 'hamad-al-drehem' })) {
 import 'package:http/http.dart' as http;
 
 Future<List<dynamic>> loadAdhkar() async {
-  final uri = Uri.https('samee3.vercel.app', '/api/adhkar/v1/items', {
+  final uri = Uri.https('samee3.pmz-app.workers.dev', '/api/adhkar/v1/items', {
     'format': 'simple', 'reciter': 'hamad-al-drehem',
     'category': '1', 'limit': '100',
   });

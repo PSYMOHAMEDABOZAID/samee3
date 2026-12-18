@@ -47,7 +47,7 @@ Attach binaries by dropping them here or selecting them
 لا تفك EXE ولا ترفعه من Add files داخل محرر الوصف. لا ترفعه إلى ملفات Git العادية داخل public؛ مكانه Release assets.
 7) احتفظ بملفَي الماك الموجودين، وأضف ملف ويندوز الثالث بجوارهما ثم Publish release أو Update release.
 8) افتح:
-https://samee3.vercel.app/downloads
+https://samee3.pmz-app.workers.dev/downloads
 سيظهر زر تحميل ويندوز في هذه الصفحة وفي الرئيسية بعد التحقق من الملف خلال عدة دقائق. إن ظل الإصدار Draft لن يكون متاحًا للزوار.
 9) أسماء الملفات وأحجامها وبصماتها يجب أن تطابق JSON؛ الكود يبقي الزر غير متاح عند غياب الملف أو عدم التطابق بدل رابط معطوب.
 

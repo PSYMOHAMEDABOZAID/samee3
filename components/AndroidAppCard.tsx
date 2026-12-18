@@ -29,7 +29,7 @@ export default function AndroidAppCard() {
   const current = Boolean(status && release && release.versionCode <= status.versionCode)
   const compatible = !status || !release || status.sdk >= release.minSdk
   const share = async () => {
-    const url = 'https://samee3.vercel.app/'
+    const url = 'https://samee3.pmz-app.workers.dev/'
     try {
       if (status) { await nativeRequest('share'); return }
       if (navigator.share) await navigator.share({ title: 'مصحف سميع', text: 'القرآن والأذكار والأحاديث ومواقيت الصلاة مع مصحف سميع', url })

@@ -38,9 +38,9 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 
 public final class TvActivity extends Activity {
-    private static final String HOME_URL = "https://samee3.vercel.app/";
-    private static final String LEGACY_URL = "https://samee3.vercel.app/legacy/index.html";
-    private static final String TRUSTED_HOST = "samee3.vercel.app";
+    private static final String HOME_URL = "https://samee3.pmz-app.workers.dev/";
+    private static final String LEGACY_URL = "https://samee3.pmz-app.workers.dev/legacy/index.html";
+    private static final String TRUSTED_HOST = "samee3.pmz-app.workers.dev";
     private static final int WRITE_DOWNLOADS_REQUEST = 901;
     private WebView webView;
     private FrameLayout root;

@@ -1,5 +1,7 @@
 import type { MetadataRoute } from 'next'
 
+export const revalidate = 86400
+
 const BASE = 'https://samee3.pmz-app.workers.dev'
 
 const PATHS: Array<{ path: string; priority: number; changeFrequency: 'daily' | 'weekly' | 'monthly' }> = [
