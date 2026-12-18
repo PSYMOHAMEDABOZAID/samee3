@@ -7,7 +7,7 @@
   },
   "servers": [
     {
-      "url": "https://samee3.vercel.app"
+      "url": "https://samee3.pmz-app.workers.dev"
     }
   ],
   "paths": {

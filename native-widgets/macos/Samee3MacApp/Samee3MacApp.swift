@@ -4,7 +4,7 @@ import WidgetKit
 import AppKit
 
 private enum Site {
-    static let origin = "samee3.vercel.app"
+    static let origin = "samee3.pmz-app.workers.dev"
     static let suite = "group.com.samee3.widgets"
     static let snapshotKey = "samee3_widget_snapshot_v1"
     static func url(_ path: String) -> URL? {

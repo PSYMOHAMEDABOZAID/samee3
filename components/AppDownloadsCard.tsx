@@ -27,7 +27,7 @@ export default function AppDownloadsCard({ detailed = false }: { detailed?: bool
     return () => { controller.abort(); clearInterval(timer); window.removeEventListener('online', load); document.removeEventListener('visibilitychange', visible) }
   }, [])
   async function share() {
-    const url = 'https://samee3.vercel.app/downloads'
+    const url = 'https://samee3.pmz-app.workers.dev/downloads'
     try {
       if (navigator.share) await navigator.share({ title: 'تطبيقات مصحف سميع', text: 'حمّل مصحف سميع لأندرويد وويندوز والماك', url })
       else if (navigator.clipboard?.writeText) { await navigator.clipboard.writeText(url); setNotice('نُسخ رابط تحميل تطبيقات سميع.') }

@@ -7,5 +7,5 @@ export function schedulerStatus(value: unknown, now = Date.now()): PushScheduler
   const row = value && typeof value === 'object' ? value as Record<string, unknown> : {}
   const completed = typeof row.lastCompletedAt === 'number' && Number.isFinite(row.lastCompletedAt)
     && row.lastCompletedAt > 0 && row.lastCompletedAt <= now + 60000 ? row.lastCompletedAt : null
-  return { state: completed === null ? 'not-started' : now - completed <= 180000 ? 'running' : 'stale', lastCompletedAt: completed }
+  return { state: completed === null ? 'not-started' : now - completed <= 360000 ? 'running' : 'stale', lastCompletedAt: completed }
 }

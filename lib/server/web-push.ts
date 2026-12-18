@@ -97,8 +97,12 @@ export async function webPushSchedulerStatus(): Promise<PushSchedulerStatus> {
 export async function dispatchWebReminders() {
   const db = serverDb(), now = Date.now()
   const heartbeat = db.doc('appMetrics/pushScheduler')
-  await heartbeat.set({ lastRunAt: now }, { merge: true })
   const due = await db.collection(subscriptions).where('nextAt', '<=', now).limit(80).get()
+  // Firestore free quota: writing the heartbeat twice a minute cost
+  // 2,880 writes/day. Dispatch still runs every minute; only the
+  // heartbeat writes are thinned (activity, or a 5-minute boundary).
+  const heartbeatDue = due.size > 0 || new Date(now).getUTCMinutes() % 5 === 0
+  if (heartbeatDue) await heartbeat.set({ lastRunAt: now }, { merge: true })
   let sent = 0, removed = 0, failed = 0, claimed = 0
   const process = async (snapshot: typeof due.docs[number]) => {
     const reference = snapshot.ref
@@ -135,6 +139,8 @@ export async function dispatchWebReminders() {
     const results = await Promise.allSettled(due.docs.slice(i, i + 4).map(process))
     failed += results.filter(result => result.status === 'rejected').length
   }
-  await heartbeat.set({ lastRunAt: now, lastCompletedAt: Date.now(), sent, removed, failed, claimed, pendingBatch: due.size }, { merge: true })
+  if (heartbeatDue || sent || removed || failed || claimed) {
+    await heartbeat.set({ lastRunAt: now, lastCompletedAt: Date.now(), sent, removed, failed, claimed, pendingBatch: due.size }, { merge: true })
+  }
   return { sent, removed, failed, claimed }
 }

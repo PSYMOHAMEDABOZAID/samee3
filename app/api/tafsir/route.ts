@@ -1,4 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { edgeCacheMatch, edgeCachePut } from '@/lib/server/edge-cache'
+
+// Tafsir text for an ayah/book is static; cache successes at the edge.
+const CACHE_CONTROL = 'public, max-age=3600, s-maxage=86400, stale-while-revalidate=604800'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -76,6 +80,15 @@ function publicBook(book: (typeof APPROVED_TAFSIR_BOOKS)[number]) {
 }
 
 export async function GET(request: NextRequest) {
+  const cachePath = `tafsir/v1?${request.nextUrl.searchParams.toString()}`
+  const cached = await edgeCacheMatch(cachePath)
+  if (cached) return cached
+  const response = await handleTafsir(request)
+  if (response.ok) await edgeCachePut(cachePath, response)
+  return response
+}
+
+async function handleTafsir(request: NextRequest) {
   const searchParams = request.nextUrl.searchParams
   const mode = searchParams.get('mode') || 'books'
   const surah = Number(searchParams.get('surah'))
@@ -96,7 +109,7 @@ export async function GET(request: NextRequest) {
           policy: 'approved-sunni-tafsir-allowlist',
           books: APPROVED_TAFSIR_BOOKS.map(publicBook),
         },
-        { status: 200 }
+        { status: 200, headers: { 'Cache-Control': CACHE_CONTROL } }
       )
     }
 
@@ -193,7 +206,7 @@ export async function GET(request: NextRequest) {
                   : configuredBook?.author ?? '',
           },
         },
-        { status: 200 }
+        { status: 200, headers: { 'Cache-Control': CACHE_CONTROL } }
       )
     }
 

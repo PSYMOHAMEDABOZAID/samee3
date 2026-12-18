@@ -75,7 +75,20 @@ export async function GET(request: NextRequest) {
     entry.browser_download_url === expectedUrl
   )
   if (!asset) {
-    return errorHtml(`لم أتمكن من التأكد من نشر ملف ${choice.title} حاليًا. يمكنك مراجعة الإصدار الرسمي أو تجربة رابط الملف المباشر.`, releasesPage, 503, expectedUrl)
+    // The GitHub API check flaps from Worker egress (rate limits) while the
+    // asset itself is published; probe the known direct URL before failing.
+    let exists = false
+    try {
+      const probe = await fetch(expectedUrl, {
+        method: 'HEAD', redirect: 'manual',
+        headers: { 'User-Agent': 'Samee3-Compatibility-Download' },
+        signal: AbortSignal.timeout(7000),
+      })
+      exists = probe.status >= 200 && probe.status < 400
+    } catch { exists = false }
+    if (!exists) {
+      return errorHtml(`لم أتمكن من التأكد من نشر ملف ${choice.title} حاليًا. يمكنك مراجعة الإصدار الرسمي أو تجربة رابط الملف المباشر.`, releasesPage, 503, expectedUrl)
+    }
   }
   return NextResponse.redirect(expectedUrl, { status: 302, headers: { 'Cache-Control': 'no-store' } })
 }

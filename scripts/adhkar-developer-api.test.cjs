@@ -61,10 +61,10 @@ test('filters expose only the requested voice; invalid values cannot select arbi
 })
 test('public API responses include CORS while errors remain uncached', async () => {
   const { GET, OPTIONS } = load('app/api/adhkar/v1/items/route.ts')
-  const ok = GET(new Request('https://samee3.test/api/adhkar/v1/items?category=1&reciter=hamad-al-drehem'))
+  const ok = await GET(new Request('https://samee3.test/api/adhkar/v1/items?category=1&reciter=hamad-al-drehem'))
   assert.equal(ok.status, 200); assert.equal(ok.headers.get('Access-Control-Allow-Origin'), '*')
   assert.ok((await ok.json()).items.length > 0)
-  const invalid = GET(new Request('https://samee3.test/api/adhkar/v1/items?limit=999'))
+  const invalid = await GET(new Request('https://samee3.test/api/adhkar/v1/items?limit=999'))
   assert.equal(invalid.status, 400); assert.equal(invalid.headers.get('Cache-Control'), 'no-store')
   assert.equal(OPTIONS().status, 204)
 })

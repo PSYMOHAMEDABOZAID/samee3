@@ -6,7 +6,7 @@ const sdk = import('data:text/javascript;base64,' + fs.readFileSync('public/adhk
 
 test('the simple API returns usable absolute audio URLs and per-file timings for exactly the chosen reader', async () => {
   const { GET } = load('app/api/adhkar/v1/items/route.ts')
-  const response = GET(new Request('https://samee3.test/api/adhkar/v1/items?format=simple&reciter=mishary-alafasy&category=1&section=morning&limit=100'))
+  const response = await GET(new Request('https://samee3.test/api/adhkar/v1/items?format=simple&reciter=mishary-alafasy&category=1&section=morning&limit=100'))
   assert.equal(response.headers.get('Access-Control-Allow-Origin'), '*')
   const data = await response.json()
   assert.ok(data.items.length > 0)
@@ -31,9 +31,9 @@ test('absolute audio links use the public site origin rather than a proxy or int
 test('simple format validates its reader and does not fabricate audio for missing recordings', async () => {
   const { GET } = load('app/api/adhkar/v1/items/route.ts')
   for (const suffix of ['format=simple', 'format=simple&reciter=not-a-reader', 'format=unknown']) {
-    const result = GET(new Request('https://samee3.test/api/adhkar/v1/items?' + suffix)); assert.equal(result.status, 400)
+    const result = await GET(new Request('https://samee3.test/api/adhkar/v1/items?' + suffix)); assert.equal(result.status, 400)
   }
-  const response = GET(new Request('https://samee3.test/api/adhkar/v1/items?format=simple&reciter=mishary-alafasy&includeMissing=1&limit=100'))
+  const response = await GET(new Request('https://samee3.test/api/adhkar/v1/items?format=simple&reciter=mishary-alafasy&includeMissing=1&limit=100'))
   const missing = (await response.json()).items.find(item => item.audioUrl === null)
   assert.ok(missing); assert.equal(missing.startMs, null); assert.equal(missing.endMs, null)
 })

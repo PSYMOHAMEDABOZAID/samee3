@@ -10,7 +10,7 @@
 | --- | --- |
 | `FIREBASE_SERVICE_ACCOUNT_JSON` | محتوى ملف حساب الخدمة كاملًا كما هو |
 | `FIREBASE_PROJECT_ID` | `samee3-fb475` |
-| `SAMEE3_PUBLIC_ORIGIN` | `https://samee3.vercel.app` |
+| `SAMEE3_PUBLIC_ORIGIN` | `https://samee3.pmz-app.workers.dev` |
 
 يمكن بدل JSON استخدام `FIREBASE_CLIENT_EMAIL` و`FIREBASE_PRIVATE_KEY`. لا تضعها في متغير يبدأ بـ `NEXT_PUBLIC_`. يحتفظ الكود بمفاتيح الخدمة في الخادم فقط.
 
@@ -51,7 +51,7 @@ npx wrangler deploy
 
 عند طلب قيمة `CRON_SECRET` أدخل **نفس** القيمة الموجودة في Vercel. ملف `wrangler.toml` يحتوي عنوان سميع وجدول `* * * * *`. إذا غيرت نطاق سميع غيّر `SAMEE3_ORIGIN` أيضًا.
 
-يمكن استخدام أي مجدول موثوق يستدعي `POST https://samee3.vercel.app/api/cron/reminders` كل دقيقة برأس `Authorization: Bearer <CRON_SECRET>`؛ لا تستخدم رابطًا عامًا يحمل السر في الاستعلام، ولا تعتمد على GitHub Actions لتنبيه أذان بدقة الدقيقة.
+يمكن استخدام أي مجدول موثوق يستدعي `POST https://samee3.pmz-app.workers.dev/api/cron/reminders` كل دقيقة برأس `Authorization: Bearer <CRON_SECRET>`؛ لا تستخدم رابطًا عامًا يحمل السر في الاستعلام، ولا تعتمد على GitHub Actions لتنبيه أذان بدقة الدقيقة.
 
 ## 4. الاختبار من جهازك
 

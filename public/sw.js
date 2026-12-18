@@ -36,7 +36,6 @@ const PUBLIC_ROUTES = new Set([
   '/adhkar/recordings',
   '/prayer',
   '/islamic-library',
-  '/index',
   '/notifications',
   '/notifications/hadith',
 ])
@@ -727,7 +726,7 @@ function offlineRscKey(input) {
   return new URL('/__samee3_rsc?path=' + encodeURIComponent(url.pathname + url.search), self.location.origin).href
 }
 const QUERY_INDEPENDENT_ROUTES = new Set([
-  '/', '/mushaf', '/surahs', '/index', '/adhkar', '/adhkar/read', '/adhkar/recordings', '/hadith',
+  '/', '/mushaf', '/surahs', '/adhkar', '/adhkar/read', '/adhkar/recordings', '/hadith',
   '/audio', '/audio/alafasy-riwayat', '/prayer', '/islamic-library',
   '/offline', '/offline/manage', '/offline/test', '/notifications',
 ])

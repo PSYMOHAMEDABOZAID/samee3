@@ -1,9 +1,26 @@
-const { test } = require('node:test')
+const { test, before, after } = require('node:test')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const zlib = require('node:zlib')
 const load = require('./load-ts.cjs')
 const { seekAudioBeforePlay, activeAyahAt } = load('lib/quran/playback.ts')
+// Serve the bundled mushaf snapshots locally so the Quran API tests are
+// hermetic: no raw.githubusercontent.com, and they test this checkout's data.
+let mushafServer
+before(async () => {
+  const http = require('node:http'), path = require('node:path')
+  mushafServer = http.createServer((req, res) => {
+    const name = path.basename(new URL(req.url, 'http://localhost').pathname)
+    const file = path.join(__dirname, '..', 'data', 'mushaf', name)
+    if (!/^[a-z0-9._-]+$/i.test(name) || !fs.existsSync(file)) { res.writeHead(404); res.end(); return }
+    res.writeHead(200, { 'Content-Type': 'application/octet-stream' })
+    fs.createReadStream(file).pipe(res)
+  })
+  await new Promise(resolve => mushafServer.listen(0, '127.0.0.1', resolve))
+  process.env.SAMEE3_MUSHAF_DATA_BASE = `http://127.0.0.1:${mushafServer.address().port}`
+})
+after(() => { mushafServer?.close() })
+
 class FakeAudio extends EventTarget {
  constructor(){super();this.readyState=0;this.duration=1000;this.seeking=false;this.position=0}
  get currentTime(){return this.position}

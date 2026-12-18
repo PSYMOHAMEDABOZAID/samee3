@@ -2,7 +2,7 @@
 // This is a floating app window, NOT an OS WidgetKit / Windows Widgets Board provider.
 'use strict'
 const { BrowserWindow, shell } = require('electron')
-const SITE = 'https://samee3.vercel.app'
+const SITE = 'https://samee3.pmz-app.workers.dev'
 let window = null
 function trusted(value) {
   try {

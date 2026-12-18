@@ -3,7 +3,7 @@ import WebKit
 import WidgetKit
 
 private enum Samee3BridgeConfig {
-    static let origin = "samee3.vercel.app"
+    static let origin = "samee3.pmz-app.workers.dev"
     static let appGroup = "group.com.samee3.widgets"
     static let storageKey = "samee3_widget_snapshot_v1"
 }
