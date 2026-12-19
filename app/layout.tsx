@@ -10,6 +10,7 @@ import OfflineBootstrap from '@/components/OfflineBootstrap'
 import AudioFocus from '@/components/AudioFocus'
 import RiwayatDownloadStatus from '@/components/RiwayatDownloadStatus'
 import DownloadManagerStatus from '@/components/DownloadManagerStatus'
+import NowPlayingReturn from '@/components/NowPlayingReturn'
 import AppExperience from '@/components/AppExperience'
 import Samee3WidgetSync from '@/components/Samee3WidgetSync'
 import PersistentAudioPlayer from '@/components/PersistentAudioPlayer'
@@ -129,6 +130,7 @@ export default function RootLayout({ children }: Readonly<{ children: ReactNode 
         <AudioFocus />
         <RiwayatDownloadStatus />
         <DownloadManagerStatus />
+        <Suspense fallback={null}><NowPlayingReturn /></Suspense>
         <AppExperience />
         <Samee3WidgetSync />
         <Suspense fallback={null}><PersistentAudioPlayer /></Suspense>

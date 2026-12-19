@@ -1,11 +1,11 @@
 {
-  "id": "/",
+  "id": "https://samee3.pmz-app.workers.dev/app-samee3",
   "name": "مصحف سميع",
   "short_name": "سميع",
   "description": "مصحف سميع للقرآن الكريم والتلاوات والأذكار والأحاديث",
   "lang": "ar",
   "dir": "rtl",
-  "start_url": "/",
+  "start_url": "/?source=pwa-samee3",
   "scope": "/",
   "display": "standalone",
   "background_color": "#073C2A",
