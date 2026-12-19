@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { GET as originalSvgRoute } from '../mushaf-svg/route'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -7,11 +8,11 @@ export const dynamic = 'force-dynamic'
  * رسم صفحة حفص (~600 كيلوبايت لكل صفحة) مبني مسبقًا ومضغوط في
  * public/quran-svg/hafs/<page>.json.gz. طبقة الأصول لا تسمح بإرسال
  * Content-Encoding من ملف _headers، فنمرّر نفس البايتات من هنا مع الهيدر
- * الصحيح. لا فك ضغط ولا JSON.stringify ولا regex: تمرير بايتات فقط، فتكلفة
- * المعالج تبقى بعيدة عن حد الخطة المجانية (10ms).
+ * الصحيح: من غير فك ضغط، ومن غير JSON.stringify، ومن غير regex على 600 كيلو،
+ * فتكلفة المعالج تبقى بعيدة عن حد الخطة المجانية (10ms).
  *
- * المحتوى مطابق حرفيًا لما كان يرجعه /api/mushaf-svg لحفص، والراوت الأصلي
- * باقٍ كما هو لبقية الروايات وللاستخدام المباشر.
+ * المحتوى مطابق حرفيًا لما كان يرجعه /api/mushaf-svg لحفص. ولو تعذّر الوصول
+ * للملف الثابت لأي سبب، نرجع للراوت الأصلي حتى لا تظهر صفحة مكسورة أبدًا.
  */
 export async function GET(request: NextRequest) {
   const page = Number(request.nextUrl.searchParams.get('page') || '1')
@@ -24,31 +25,32 @@ export async function GET(request: NextRequest) {
   }
 
   try {
+    // open-next يعيد كتابة request.url لعنوان داخلي، فنبني العنوان من الهيدر.
+    const host =
+      request.headers.get('host') ||
+      request.headers.get('x-forwarded-host') ||
+      new URL(request.url).host
+    const protocol = host.startsWith('localhost') || host.startsWith('127.') ? 'http' : 'https'
+
     const asset = await fetch(
-      new URL(`/quran-svg/hafs/${page}.json.gz`, request.url),
+      new URL(`/quran-svg/hafs/${page}.json.gz`, `${protocol}://${host}`),
       { cache: 'no-store' },
     )
 
-    if (!asset.ok || !asset.body) {
-      return NextResponse.json(
-        { error: 'تعذر تحميل صفحة المصحف.', page },
-        { status: 502, headers: { 'Cache-Control': 'no-store' } },
-      )
+    if (asset.ok && asset.body) {
+      return new Response(asset.body, {
+        status: 200,
+        headers: {
+          'Content-Type': 'application/json; charset=utf-8',
+          'Content-Encoding': 'gzip',
+          'Cache-Control': 'public, max-age=31536000, immutable',
+          'X-Content-Type-Options': 'nosniff',
+        },
+      })
     }
-
-    return new Response(asset.body, {
-      status: 200,
-      headers: {
-        'Content-Type': 'application/json; charset=utf-8',
-        'Content-Encoding': 'gzip',
-        'Cache-Control': 'public, max-age=31536000, immutable',
-        'X-Content-Type-Options': 'nosniff',
-      },
-    })
   } catch {
-    return NextResponse.json(
-      { error: 'تعذر تحميل صفحة المصحف.', page },
-      { status: 500, headers: { 'Cache-Control': 'no-store' } },
-    )
+    // نسقط للراوت الأصلي بدل إظهار صفحة مكسورة.
   }
+
+  return originalSvgRoute(request)
 }
