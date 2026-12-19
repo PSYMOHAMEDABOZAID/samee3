@@ -7,7 +7,12 @@ export const MUSHAF_PAGE_CACHE = 'samee3-mushaf-pages-v2'
  * قراءة الصفحة الـWorker ولا يعيد قراءة المصحف كله في كل طلب.
  */
 export const pageDataUrl = (riwaya: RiwayaId, page: number) => `/quran-data/${riwaya}/${page}.json`
-export const pageSvgUrl = (riwaya: RiwayaId, page: number) => `/api/mushaf-svg?riwaya=${riwaya}&page=${page}&v=5`
+/*
+ * رسم صفحة حفص (~600 كيلوبايت) ملف ثابت مضغوط في public/quran-svg، يخدمه
+ * الحافة بلا تشغيل الـWorker. بقية الروايات المطبوعة ما زالت من الراوت.
+ */
+export const pageSvgUrl = (riwaya: RiwayaId, page: number) =>
+  riwaya === 'hafs' ? `/api/mushaf-svg-hafs?page=${page}&v=1` : `/api/mushaf-svg?riwaya=${riwaya}&page=${page}&v=5`
 export const pageImageUrl = (riwaya: RiwayaId, page: number) => `/api/mushaf-riwaya-image?riwaya=${riwaya}&page=${page}&v=5`
 export const readingMapUrl = (riwaya: RiwayaId) => `/quran-data/${riwaya}/index.json`
 
@@ -36,6 +41,13 @@ const RIWAYAT = new Set(['hafs', 'warsh', 'qalun', 'douri', 'shubah', 'sousi', '
 export function cachedPagePart(value: string, origin: string): { riwaya: RiwayaId; page: number; part: number } | null {
   try {
     const url = new URL(value, origin)
+    // رسم صفحة حفص من الملف الثابت: /api/mushaf-svg-hafs?page=<n>&v=1
+    if (url.pathname === '/api/mushaf-svg-hafs') {
+      const page = Number(url.searchParams.get('page'))
+      if (url.origin !== origin || url.searchParams.get('v') !== '1' ||
+        !Number.isInteger(page) || page < 1 || page > 604) return null
+      return { riwaya: 'hafs', page, part: 2 }
+    }
     // الملفات الثابتة: /quran-data/<riwaya>/<page>.json
     const staticPage = url.pathname.match(/^\/quran-data\/([a-z]+)\/(\d+)\.json$/)
     if (staticPage) {
