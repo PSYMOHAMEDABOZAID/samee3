@@ -284,7 +284,7 @@ function sync(entry: Entry) {
   try {
     if (metadataKey !== entry.metadataKey && typeof MediaMetadata !== 'undefined') {
       navigator.mediaSession.metadata = new MediaMetadata({
-        title, artist, album: info.title,
+        title, artist, album: `سميع · ${info.title}`,
         artwork: entry.artworkUrl ? [{ src: entry.artworkUrl, sizes: '1024x1024', type: 'image/png' }] : [192, 512].map((size) => ({
           src: new URL(`/icon-${size}.png`, location.origin).href,
           sizes: `${size}x${size}`, type: 'image/png',
@@ -295,6 +295,21 @@ function sync(entry: Entry) {
     navigator.mediaSession.playbackState = audio.paused || audio.ended ? 'paused' : 'playing'
   } catch { /* Playback must remain usable without metadata support. */ }
   position(audio)
+  // Persist the exact playing item so returning from iOS Now Playing
+  // (or reopening the PWA) lands on this ayah/dhikr, not the home page.
+  try {
+    const target = info.adhkar
+      ? '/adhkar'
+      : info.quran && info.surah
+        ? `/mushaf?riwaya=${info.riwaya || 'hafs'}&surah=${info.surah}&ayah=${ayah || 1}`
+        : entry.track?.kind === 'library' ? '/audio' : ''
+    if (target) {
+      localStorage.setItem('samee3_now_playing_v1', JSON.stringify({
+        target, title, artist, playing: !audio.paused && !audio.ended,
+        position: audio.currentTime || 0, at: Date.now(),
+      }))
+    }
+  } catch { /* optional */ }
 }
 
 function setIntent(audio: QuranAudio, playing: boolean) {
