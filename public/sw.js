@@ -1,6 +1,6 @@
 // SAMEE3_AUDIO_LIBRARY_STABLE_V1: update service-worker code; never delete audio caches.
 try { importScripts('/sw-build.js') } catch (_) { /* offline first installation */ }
-const SW_VERSION = 'samee3-sw-v22-' + (self.SAMEE3_BUILD_ID || 'fallback')
+const SW_VERSION = 'samee3-sw-v23-' + (self.SAMEE3_BUILD_ID || 'fallback')
 
 const SHELL_CACHE = `${SW_VERSION}-shell`
 const NAV_CACHE = `${SW_VERSION}-navigation`
@@ -695,7 +695,10 @@ async function shellPage(request, url) {
   }
 
   try {
-    const response = await fetch(request)
+    // Bypass the HTTP cache: heuristically-cached old HTML referencing
+    // deleted chunks is a white screen on old TVs.
+    const response = await fetch(request, { cache: 'reload' })
+    if (response.redirected) return Response.redirect(response.url, 302)
 
     if (response.ok) {
       try {

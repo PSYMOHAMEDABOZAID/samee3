@@ -72,7 +72,14 @@ const legacyBrowserDetector = `(function(){
     typeof Object.assign === 'function';
   try { if (ok) ok = (new Function('var x={a:{b:1}}; return x?.a?.b ?? 0;'))() === 1; }
   catch(e) { ok = false; }
-  if (!ok) location.replace('/legacy/index.html');
+  if (!ok) {
+    if (location.pathname === '/mushaf') {
+      var q = location.search || '';
+      var page = (q.match(/[?&]page=(\d+)/) || [])[1] || '1';
+      var riwaya = (q.match(/[?&]riwaya=([a-z]+)/) || [])[1] || 'hafs';
+      location.replace('/api/legacy-quran?page=' + page + '&riwaya=' + riwaya);
+    } else location.replace('/legacy/');
+  }
 })();`
 
 // ES5 polyfills for Chrome 80-90 TVs/WebViews. Runs before any React chunk.
@@ -136,9 +143,14 @@ const loadingWatchdog = `(function(){
   if (/^\\/legacy(?:\\/|$)/.test(location.pathname)) return;
   var started = Date.now(), shown = false, timer = null;
   function loading() {
+    if (window.__samee3Hydrated) return false;
     var text = document.body ? (document.body.innerText || document.body.textContent || '') : '';
-    return text.indexOf('جارٍ فتح الصفحة') !== -1 || text.indexOf('جارٍ فتح سميع') !== -1 || text.replace(/\\s+/g, '').length < 8;
+    return text.indexOf('جارٍ فتح الصفحة') !== -1 || text.indexOf('جارٍ فتح سميع') !== -1 ||
+      text.replace(/\\s+/g, '').length < 8 || Date.now() - started > 10000;
   }
+  window.addEventListener('error', function() {
+    if (!window.__samee3Hydrated) setTimeout(function() { if (!window.__samee3Hydrated) show(); }, 3000);
+  }, true);
   function retry() {
     var cleared = false;
     try { cleared = sessionStorage.getItem('samee3_shell_cleared_v1') === '1'; } catch (e) {}
@@ -180,7 +192,7 @@ const loadingWatchdog = `(function(){
       '<p style="line-height:1.9;margin:0 0 20px">يبدو أن نسخة قديمة محفوظة أو متصفح الشاشة يحتاج تحديثًا للملفات. اضغط إعادة المحاولة وسنحدّث ملفات التشغيل فقط، ولن تُحذف تحميلاتك.</p>' +
       '<button id="samee3-watchdog-retry" type="button" style="background:#194f43;color:#fff;border:0;border-radius:12px;padding:14px 24px;font-size:18px;font-family:inherit;cursor:pointer">إعادة المحاولة</button> ' +
       '<button id="samee3-watchdog-wait" type="button" style="background:#fff;color:#194f43;border:1px solid #194f43;border-radius:12px;padding:14px 24px;font-size:18px;font-family:inherit;cursor:pointer">الانتظار</button>' +
-      '<p style="margin:18px 0 0"><a href="/legacy/index.html" style="color:#8a642d">فتح سميع للأجهزة القديمة</a></p></div>';
+      '<p style="margin:18px 0 0"><a href="' + (location.pathname === '/mushaf' ? '/api/legacy-quran?page=1&riwaya=hafs' : '/legacy/') + '" style="color:#8a642d">فتح سميع للأجهزة القديمة</a></p></div>';
     document.body.appendChild(box);
     document.getElementById('samee3-watchdog-retry').onclick = retry;
     document.getElementById('samee3-watchdog-wait').onclick = function() {
@@ -190,8 +202,8 @@ const loadingWatchdog = `(function(){
     if (button && button.focus) button.focus();
   }
   timer = setInterval(function() {
-    if (!loading()) { started = Date.now(); return; }
-    if (Date.now() - started > 12000) show();
+    if (window.__samee3Hydrated) { clearInterval(timer); return; }
+    if (loading() && Date.now() - started > 10000) show();
   }, 1000);
 })();`
 
@@ -234,7 +246,7 @@ export default function RootLayout({ children }: Readonly<{ children: ReactNode 
     <body className="min-h-screen antialiased">
       <noscript>
         <div style={{ padding: '16px', textAlign: 'center', background: '#194f43', color: '#fff' }}>
-          هذا المتصفح لا يشغّل JavaScript. يمكنك استخدام <a href="/legacy/index.html" style={{ color: '#f7d992', textDecoration: 'underline' }}>سميع للأجهزة القديمة</a> لقراءة المصحف وتحميل التطبيقات.
+          هذا المتصفح لا يشغّل JavaScript. يمكنك استخدام <a href="/legacy/" style={{ color: '#f7d992', textDecoration: 'underline' }}>سميع للأجهزة القديمة</a> لقراءة المصحف وتحميل التطبيقات.
         </div>
       </noscript>
       <AuthProvider>
