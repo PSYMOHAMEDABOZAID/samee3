@@ -8,6 +8,7 @@ import {
 } from '@/lib/quran/alafasy-collected'
 
 import { inspectMushafDownloads as inspectAllMushafCaches, announceMushafDownloadsChanged } from '@/lib/quran/mushaf-downloads'
+import { downloadStateSnapshot, pauseDownload as pauseGlobalDownload, serverDownloadStateSnapshot, startMushafDownload, subscribeDownloads } from '@/lib/download-manager'
 import { tafsirReferences } from '@/lib/quran/tafsir-reference'
 import timingReads from '@/data/timing-reads.json'
 import { extraRecitersForRiwaya, isExtraRecitationReciter } from '@/lib/extra-quran-recitations'
@@ -18,6 +19,7 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
 } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import {
@@ -1509,24 +1511,18 @@ function MushafDownloadStartup({
   const [currentRiwaya, setCurrentRiwaya] = useState<Riwaya | null>(null)
   const [failedCount, setFailedCount] = useState(0)
   const generationRef = useRef(0)
-  const runningRef = useRef(false)
   const mountedRef = useRef(true)
-  const downloadControllerRef = useRef<AbortController | null>(null)
   const openedAutomaticallyRef = useRef(false)
+  const globalDownload = useSyncExternalStore(subscribeDownloads, downloadStateSnapshot, serverDownloadStateSnapshot)
+  const globalActive = globalDownload.status === 'running' || globalDownload.status === 'waiting'
 
   useEffect(() => {
     mountedRef.current = true
-    return () => {
-      mountedRef.current = false
-      downloadControllerRef.current?.abort()
-    }
+    return () => { mountedRef.current = false }
   }, [])
 
   useEffect(() => {
     const generation = ++generationRef.current
-    runningRef.current = false
-    downloadControllerRef.current?.abort()
-    downloadControllerRef.current = null
     setMode(riwaya === 'hafs' ? 'hafs' : 'single')
     setPickedRiwaya(riwaya)
     setMessage('')
@@ -1556,10 +1552,7 @@ function MushafDownloadStartup({
       }
     })()
 
-    return () => {
-      generationRef.current += 1
-      downloadControllerRef.current?.abort()
-    }
+    return () => { generationRef.current += 1 }
   }, [riwaya, reopenCount])
 
   const targets: Riwaya[] = mode === 'all'
@@ -1567,166 +1560,26 @@ function MushafDownloadStartup({
     : [mode === 'hafs' ? 'hafs' : pickedRiwaya]
   const alreadySaved = targets.reduce((sum, id) => sum + counts[id], 0)
   const total = targets.length * MUSHAF_TOTAL_PAGES
-  const percent = Math.floor((alreadySaved / total) * 100)
+  const percent = globalDownload.total > 0 && globalDownload.status !== 'idle' ? Math.min(100, Math.floor((globalDownload.done / globalDownload.total) * 100)) : Math.floor((alreadySaved / total) * 100)
   const everythingSaved = ALL_MUSHAF_RIWAYAT.every((id) => counts[id] === MUSHAF_TOTAL_PAGES)
 
   const finishSelection = () => {
-    downloadControllerRef.current?.abort()
-    downloadControllerRef.current = null
     announceMushafDownloadsChanged()
-    generationRef.current += 1
-    runningRef.current = false
     setCurrentRiwaya(null)
     setChoice('ready')
   }
 
   const download = async () => {
-    if (runningRef.current || !storageSupported) return
-    if (!navigator.onLine) {
-      setMessage('وصل الإنترنت أولًا لتحميل الصفحات الناقصة.')
-      return
-    }
-
-    const generation = generationRef.current
-    const controller = new AbortController()
-    downloadControllerRef.current = controller
-    runningRef.current = true
+    if (!storageSupported) return
     setChoice('downloading')
-    setFailedCount(0)
-    setMessage('سيتم حفظ الصفحات الناقصة فقط. يمكنك إيقاف التحميل والاستكمال لاحقًا.')
-
-    try {
-      const summary = await inspectAllMushafCaches()
-      if (generation !== generationRef.current || controller.signal.aborted) return
-      if (!summary.supported) throw new Error('المتصفح لا يدعم حفظ الصفحات محليًا.')
-      const latest = {} as Record<Riwaya, number>
-      ALL_MUSHAF_RIWAYAT.forEach((id) => { latest[id] = summary.completed[id].size })
-      setCounts(latest)
-      const queue: Array<{ id: Riwaya; page: number }> = []
-      targets.forEach((id) => {
-        for (let page = 1; page <= MUSHAF_TOTAL_PAGES; page += 1) {
-          if (!summary.completed[id].has(page)) queue.push({ id, page })
-        }
-      })
-      if (queue.length && navigator.storage?.persist) {
-        void navigator.storage.persist().catch(() => false)
-      }
-
-      // A small bounded pool is faster than serial fetching and safer on iOS
-      // than launching hundreds of Quran page requests simultaneously.
-      const connection = (navigator as Navigator & {
-        connection?: { effectiveType?: string; saveData?: boolean }
-      }).connection
-      const slowConnection = connection?.saveData === true ||
-        connection?.effectiveType === '2g' || connection?.effectiveType === 'slow-2g'
-      const ios = /iPad|iPhone|iPod/.test(navigator.userAgent)
-      const parallel = slowConnection ? 1 : ios ? 2 : 3
-      let nextIndex = 0
-      let failures = 0
-      let consecutiveFailures = 0
-      let stoppedForFailures = false
-      const pending: Partial<Record<Riwaya, number>> = {}
-      let pendingTotal = 0
-      let lastFlush = Date.now()
-
-      const flush = () => {
-        if (!pendingTotal || generation !== generationRef.current || controller.signal.aborted) return
-        const delta = { ...pending }
-        ALL_MUSHAF_RIWAYAT.forEach((id) => { delete pending[id] })
-        pendingTotal = 0
-        lastFlush = Date.now()
-        setCounts((previous) => {
-          const next = { ...previous }
-          ALL_MUSHAF_RIWAYAT.forEach((id) => {
-            next[id] = Math.min(MUSHAF_TOTAL_PAGES, next[id] + (delta[id] || 0))
-          })
-          return next
-        })
-      }
-
-      const worker = async () => {
-        while (
-          generation === generationRef.current &&
-          !controller.signal.aborted && navigator.onLine &&
-          !stoppedForFailures && nextIndex < queue.length
-        ) {
-          const task = queue[nextIndex++]
-          setCurrentRiwaya((previous) => previous === task.id ? previous : task.id)
-          let saved = false
-          for (let attempt = 0; attempt < 3 && !saved; attempt += 1) {
-            if (controller.signal.aborted || generation !== generationRef.current) return
-            if (attempt) {
-              await new Promise<void>((resolve) => {
-                const timer = window.setTimeout(resolve, 420 * attempt * attempt)
-                controller.signal.addEventListener('abort', () => {
-                  window.clearTimeout(timer)
-                  resolve()
-                }, { once: true })
-              })
-            }
-            if (controller.signal.aborted) return
-            try { saved = await prefetchPage(task.id, task.page, controller.signal) }
-            catch { saved = false }
-          }
-          if (generation !== generationRef.current || controller.signal.aborted) return
-          if (saved) {
-            consecutiveFailures = 0
-            pending[task.id] = (pending[task.id] || 0) + 1
-            pendingTotal += 1
-            if (pendingTotal >= 7 || Date.now() - lastFlush > 650) flush()
-          } else {
-            failures += 1
-            consecutiveFailures += 1
-            setFailedCount(failures)
-            // Stop when the upstream endpoint consistently fails.
-            if (consecutiveFailures >= 12) stoppedForFailures = true
-          }
-        }
-      }
-      await Promise.all(Array.from({ length: parallel }, () => worker()))
-      if (generation !== generationRef.current || controller.signal.aborted) return
-      flush()
-      const verified = await inspectAllMushafCaches()
-      if (generation !== generationRef.current || controller.signal.aborted) return
-      const final = {} as Record<Riwaya, number>
-      ALL_MUSHAF_RIWAYAT.forEach((id) => { final[id] = verified.completed[id].size })
-      setCounts(final)
-      announceMushafDownloadsChanged()
-      const complete = targets.every((id) => final[id] === MUSHAF_TOTAL_PAGES)
-      setCurrentRiwaya(null)
-      if (complete && openedAutomaticallyRef.current) {
-        // First offer closes permanently on success; no second prompt.
-        finishSelection()
-      } else {
-        setChoice('choose')
-        setMessage(complete
-          ? 'اكتمل حفظ الصفحات. يمكنك إغلاق المدير والقراءة مباشرة.'
-          : navigator.onLine
-            ? 'بعض الصفحات لم تكتمل. المحفوظات السابقة سليمة ويمكن استكمال الناقص عند الطلب.'
-            : 'انقطع الاتصال. ستظل الصفحات المحفوظة متاحة، واستكمل الباقي لاحقًا.')
-      }
-    } catch (error) {
-      if (generation !== generationRef.current || controller.signal.aborted) return
-      setChoice('choose')
-      setMessage(error instanceof Error ? error.message : 'تعذر تحميل الصفحات.')
-    } finally {
-      if (downloadControllerRef.current === controller) downloadControllerRef.current = null
-      if (generation === generationRef.current) {
-        runningRef.current = false
-        setCurrentRiwaya(null)
-      }
-    }
+    setMessage('بدأ التحميل. يمكنك إغلاق هذه الشاشة والتنقل بين كل الأقسام ولن يتوقف، وسيستكمل وحده عند انقطاع الإنترنت.')
+    startMushafDownload(targets)
   }
 
   const pauseDownload = () => {
-    downloadControllerRef.current?.abort()
-    downloadControllerRef.current = null
-    generationRef.current += 1
-    runningRef.current = false
+    pauseGlobalDownload()
     setChoice('choose')
-    setCurrentRiwaya(null)
-    announceMushafDownloadsChanged()
-    setMessage('تم إيقاف التحميل. الصفحات المكتملة باقية، ويمكن استكمال الناقص من زر التنزيل وقتما تشاء.')
+    setMessage('تم إيقاف التحميل بطلبك. الصفحات المحفوظة باقية.')
     void inspectAllMushafCaches().then((summary) => {
       const next = {} as Record<Riwaya, number>
       ALL_MUSHAF_RIWAYAT.forEach((id) => { next[id] = summary.completed[id].size })
@@ -1751,7 +1604,7 @@ function MushafDownloadStartup({
             <p className="text-xs font-bold text-[#aa8144]">مصحف سميع · SAMEE3</p>
             <h2 id="samee3-download-title" className="mt-1 text-xl font-extrabold text-[#173c51]">تنزيل صفحات المصحف</h2>
           </div>
-          {reopenCount > 0 && choice !== 'downloading' ? (
+          {reopenCount > 0 ? (
             <button type="button" onClick={finishSelection} aria-label="إغلاق مدير التنزيلات" className="rounded-xl p-2 text-[#15566b]"><X size={19}/></button>
           ) : null}
         </div>
@@ -1797,8 +1650,8 @@ function MushafDownloadStartup({
                 <div className="h-full rounded-full bg-gradient-to-l from-[#c39a59] to-[#ead3a8] transition-all" style={{ width: `${percent}%` }}/>
               </div>
               <p className="mt-2 text-xs text-slate-500">
-                {choice === 'downloading'
-                  ? `جارٍ تنزيل ${currentRiwaya ? RIWAYA_NAMES[currentRiwaya] : 'الصفحات'} — ${percent}%${failedCount ? ` · تعذّر ${failedCount} طلب` : ''}`
+                {choice === 'downloading' || globalActive
+                  ? `${globalDownload.message || 'جارٍ التنزيل'} — ${percent}%`
                   : alreadySaved === total ? 'هذا الاختيار محفوظ بالكامل على الجهاز.' : `المتبقي ${(total - alreadySaved).toLocaleString('ar-EG')} صفحة.`}
               </p>
             </div>
@@ -1820,7 +1673,7 @@ function MushafDownloadStartup({
             ) : null}
 
             <div className="mt-4 grid gap-2">
-              {choice === 'downloading' ? (
+              {choice === 'downloading' || globalActive ? (
                 <button type="button" onClick={pauseDownload} className="flex w-full items-center justify-center gap-2 rounded-2xl border border-[#cba465] bg-[#fff3df] px-5 py-3.5 text-sm font-extrabold text-[#805d2b]"><Pause size={18}/> إيقاف التحميل مؤقتًا</button>
               ) : (
                 <button type="button" onClick={() => void download()} disabled={!storageSupported || alreadySaved === total}
