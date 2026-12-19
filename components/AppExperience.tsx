@@ -22,12 +22,15 @@ export default function AppExperience() {
   const [reminder, setReminder] = useState<{ title: string; url: string } | null>(null)
   useEffect(() => {
     const params = new URLSearchParams(location.search)
-    let television = /SAMEE3TV|SMART-TV|SmartTV|Tizen|webOS|Web0S|NetCast|HbbTV/i.test(navigator.userAgent) || params.get('tv') === '1'
+    let television = /SAMEE3TV|SMART-TV|SmartTV|Android TV|GoogleTV|Google TV|AFT[A-Z]|Fire TV|Tizen|webOS|Web0S|NetCast|HbbTV|BRAVIA|CrKey/i.test(navigator.userAgent) || params.get('tv') === '1'
     try {
       if (params.get('tv') === '1') localStorage.setItem('samee3_tv_mode', '1')
       television = television || localStorage.getItem('samee3_tv_mode') === '1'
     } catch {}
     setTv(television); document.documentElement.classList.toggle('samee3-tv', television)
+    const chromeMajor = Number((navigator.userAgent.match(/Chrome\/(\d+)/) || [])[1] || 999)
+    const androidMajor = Number((navigator.userAgent.match(/Android (\d+)/) || [])[1] || 999)
+    document.documentElement.classList.toggle('samee3-lite', television || chromeMajor < 90 || androidMajor < 9)
     const track = async (evidence: 'appinstalled' | 'standalone' | 'native') => {
       try {
         const id = installId(), key = `samee3_install_sent_v1:${id}`

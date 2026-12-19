@@ -16,13 +16,12 @@ export default function DownloadsPage() {
         <h2 className="mb-2 text-base font-bold text-[#194f43]">تحميل مباشر يعمل أيضًا على المتصفحات القديمة</h2>
         <p className="mb-3 text-xs leading-7 text-slate-600">الروابط التالية لا تعتمد على تشغيل واجهة الموقع. لو ملف الإصدار غير منشور ستظهر رسالة واضحة بدل زر لا يعمل.</p>
         <div className="flex flex-wrap gap-2">
-          <a className="inline-block rounded-xl bg-[#194f43] px-4 py-3 text-xs font-bold text-white" href="/api/legacy-download?kind=tv">تحميل Android TV APK</a>
+          <a className="inline-block rounded-xl bg-[#194f43] px-4 py-3 text-xs font-bold text-white" href="/?tv=1">فتح سميع الأصلي على الشاشة</a>
           <a className="inline-block rounded-xl border border-[#d9c39d] px-4 py-3 text-xs font-bold text-[#194f43]" href="/api/legacy-download?kind=android">تحميل أندرويد</a>
           <a className="inline-block rounded-xl border border-[#d9c39d] px-4 py-3 text-xs font-bold text-[#194f43]" href="/api/legacy-download?kind=webos">تحميل LG webOS</a>
           <a className="inline-block rounded-xl border border-[#d9c39d] px-4 py-3 text-xs font-bold text-[#194f43]" href="/api/legacy-download?kind=windows">تحميل Windows</a>
           <a className="inline-block rounded-xl border border-[#d9c39d] px-4 py-3 text-xs font-bold text-[#194f43]" href="/api/legacy-download?kind=mac-arm">Mac Apple Silicon</a>
           <a className="inline-block rounded-xl border border-[#d9c39d] px-4 py-3 text-xs font-bold text-[#194f43]" href="/api/legacy-download?kind=mac-intel">Mac Intel</a>
-          <a className="inline-block rounded-xl border border-[#d9c39d] px-4 py-3 text-xs font-bold text-[#194f43]" href="/legacy/index.html">واجهة الأجهزة القديمة</a>
         </div>
       </section>
       <AppDownloadsCard detailed />
