@@ -278,6 +278,13 @@ export default function OfflineBootstrap() {
   const [navigationMessage, setNavigationMessage] = useState('')
   useEffect(() => {
     if (!('caches' in window) || !('serviceWorker' in navigator) || !window.isSecureContext) return
+    // TVs / old WebViews: heavy precaching (604 pages + catalogues) can OOM
+    // the renderer into a white screen. Reading still works online and
+    // explicit downloads are untouched.
+    const chromeMajor = Number((navigator.userAgent.match(/Chrome\/(\d+)/) || [])[1] || 999)
+    let tvMode = false
+    try { tvMode = localStorage.getItem('samee3_tv_mode') === '1' } catch {}
+    if (tvMode || chromeMajor < 90 || /SMART-TV|SmartTV|Android TV|GoogleTV|AFT[A-Z]|Fire TV|Tizen|webOS|BRAVIA/i.test(navigator.userAgent)) return
     let disposed = false
     let running = false
     let pending = false

@@ -21,6 +21,7 @@ export default function AppExperience() {
   const [config, setConfig] = useState<{ configured: boolean; publicKey?: string } | null>(null)
   const [reminder, setReminder] = useState<{ title: string; url: string } | null>(null)
   useEffect(() => {
+    ;(window as unknown as { __samee3Hydrated?: boolean }).__samee3Hydrated = true
     const params = new URLSearchParams(location.search)
     let television = /SAMEE3TV|SMART-TV|SmartTV|Android TV|GoogleTV|Google TV|AFT[A-Z]|Fire TV|Tizen|webOS|Web0S|NetCast|HbbTV|BRAVIA|CrKey/i.test(navigator.userAgent) || params.get('tv') === '1'
     try {
