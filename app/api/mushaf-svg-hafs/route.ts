@@ -25,17 +25,27 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    // open-next يعيد كتابة request.url لعنوان داخلي، فنبني العنوان من الهيدر.
+    // قراءة الملف من طبقة الأصول مباشرة عبر ASSETS binding: fetch عادي لنفس
+    // العنوان يعود للـWorker نفسه (open-next يعيد كتابة المسارات) ويفشل.
     const host =
       request.headers.get('host') ||
       request.headers.get('x-forwarded-host') ||
       new URL(request.url).host
     const protocol = host.startsWith('localhost') || host.startsWith('127.') ? 'http' : 'https'
+    const assetUrl = `${protocol}://${host}/quran-svg/hafs/${page}.json.gz`
 
-    const asset = await fetch(
-      new URL(`/quran-svg/hafs/${page}.json.gz`, `${protocol}://${host}`),
-      { cache: 'no-store' },
-    )
+    let assets: { fetch: (input: Request) => Promise<Response> } | null = null
+    try {
+      const mod = await import('@opennextjs/cloudflare')
+      const context = await mod.getCloudflareContext({ async: true })
+      assets = (context?.env as { ASSETS?: { fetch: (input: Request) => Promise<Response> } })?.ASSETS ?? null
+    } catch {
+      assets = null
+    }
+
+    const asset = assets
+      ? await assets.fetch(new Request(assetUrl))
+      : await fetch(assetUrl, { cache: 'no-store' })
 
     if (asset.ok && asset.body) {
       return new Response(asset.body, {
