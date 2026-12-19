@@ -1,0 +1,269 @@
+'use client'
+
+import { announceMushafDownloadsChanged, inspectMushafDownloads, TOTAL_MUSHAF_PAGES } from './quran/mushaf-downloads'
+import { prefetchMushafPage } from './quran/mushaf-prefetch'
+import type { RiwayaId } from './quran/Samee3DataAdapter'
+
+/**
+ * Global download manager.
+ *
+ * The job lives in module state — not in any page component — so moving
+ * between sections (leaving the mushaf, opening adhkar/audio/…) never
+ * cancels it. The job descriptor is persisted, so a reload or reopening
+ * the PWA resumes automatically from Cache Storage progress. Network
+ * loss or repeated failures switch the job to "waiting" and it retries
+ * with backoff on its own; only an explicit pause stops it.
+ *
+ * Honest platform limit: iOS may suspend a closed PWA, so downloading
+ * while the app is fully closed is OS-controlled. In-app navigation,
+ * screen lock interruptions and network drops resume automatically.
+ */
+
+export type DownloadStatus = 'idle' | 'running' | 'waiting' | 'paused' | 'complete' | 'error'
+export type DownloadState = {
+  status: DownloadStatus
+  title: string
+  targets: RiwayaId[]
+  done: number
+  total: number
+  failed: number
+  message: string
+  updatedAt: number
+}
+
+const STORAGE_KEY = 'samee3_download_job_v1'
+const listeners = new Set<() => void>()
+let state: DownloadState = {
+  status: 'idle', title: '', targets: [], done: 0, total: 0, failed: 0, message: '', updatedAt: 0,
+}
+let running = false
+let pauseRequested = false
+let initialized = false
+let wakeWaiters: Array<() => void> = []
+
+function emit(patch: Partial<DownloadState>) {
+  state = { ...state, ...patch, updatedAt: Date.now() }
+  listeners.forEach((fn) => fn())
+}
+
+function persist() {
+  try {
+    if (state.status === 'idle' || state.status === 'complete') {
+      localStorage.removeItem(STORAGE_KEY)
+      return
+    }
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({
+      kind: 'mushaf-pages',
+      targets: state.targets,
+      paused: state.status === 'paused',
+      done: state.done,
+      total: state.total,
+      updatedAt: Date.now(),
+    }))
+  } catch { /* progress still lives in Cache Storage */ }
+}
+
+export function subscribeDownloads(listener: () => void): () => void {
+  listeners.add(listener)
+  return () => { listeners.delete(listener) }
+}
+export const downloadStateSnapshot = () => state
+export const serverDownloadStateSnapshot = (): DownloadState => state
+
+function wake() {
+  const waiters = wakeWaiters
+  wakeWaiters = []
+  waiters.forEach((fn) => fn())
+}
+
+const sleep = (ms: number) => new Promise<void>((resolve) => {
+  const timer = window.setTimeout(resolve, ms)
+  wakeWaiters.push(() => { window.clearTimeout(timer); resolve() })
+})
+
+async function waitForNetwork(): Promise<void> {
+  while (!navigator.onLine && !pauseRequested) {
+    emit({ status: 'waiting', message: 'انقطع الاتصال. سيستكمل التحميل تلقائيًا عند عودة الإنترنت.' })
+    persist()
+    await sleep(3000)
+  }
+}
+
+async function runJob(targets: RiwayaId[]): Promise<void> {
+  if (running) return
+  running = true
+  pauseRequested = false
+  try {
+    if (navigator.storage?.persist) void navigator.storage.persist().catch(() => false)
+    const summary = await inspectMushafDownloads()
+    if (!summary.supported) {
+      emit({ status: 'error', message: 'حفظ الصفحات غير متاح في هذا المتصفح حاليًا.' })
+      persist()
+      return
+    }
+    const queue: Array<{ id: RiwayaId; page: number }> = []
+    let alreadyDone = 0
+    for (const id of targets) {
+      alreadyDone += summary.completed[id].size
+      for (let page = 1; page <= TOTAL_MUSHAF_PAGES; page += 1) {
+        if (!summary.completed[id].has(page)) queue.push({ id, page })
+      }
+    }
+    const total = targets.length * TOTAL_MUSHAF_PAGES
+    emit({
+      status: 'running', targets, total, done: alreadyDone, failed: 0,
+      message: queue.length ? 'جاري التحميل… يمكنك التنقل بين الأقسام ولن يتوقف.' : 'اكتمل التحميل.',
+    })
+    persist()
+    if (!queue.length) {
+      emit({ status: 'complete', done: total, message: 'اكتمل حفظ الصفحات بالكامل.' })
+      persist()
+      announceMushafDownloadsChanged()
+      return
+    }
+
+    const connection = (navigator as Navigator & { connection?: { effectiveType?: string; saveData?: boolean } }).connection
+    const slow = connection?.saveData === true || connection?.effectiveType === '2g' || connection?.effectiveType === 'slow-2g'
+    const ios = /iPad|iPhone|iPod/.test(navigator.userAgent)
+    const parallel = slow ? 1 : ios ? 2 : 3
+
+    let nextIndex = 0
+    let done = alreadyDone
+    let failed = 0
+    let lastPersist = Date.now()
+
+    const worker = async () => {
+      while (!pauseRequested && nextIndex < queue.length) {
+        const task = queue[nextIndex++]
+        let saved = false
+        // Retry the same page with growing backoff until it lands, the
+        // user pauses, or storage is genuinely unavailable. A flaky
+        // network must never end the whole job.
+        for (let attempt = 0; !saved && !pauseRequested; attempt += 1) {
+          await waitForNetwork()
+          if (pauseRequested) break
+          try { saved = await prefetchMushafPage(task.id, task.page) } catch { saved = false }
+          if (!saved && !pauseRequested) {
+            failed += 1
+            emit({
+              status: navigator.onLine ? 'waiting' : 'waiting',
+              failed,
+              message: navigator.onLine
+                ? 'تعثرت بعض الصفحات مؤقتًا. إعادة المحاولة تلقائيًا…'
+                : 'انقطع الاتصال. سيستكمل التحميل تلقائيًا عند عودة الإنترنت.',
+            })
+            persist()
+            await sleep(Math.min(30000, 1000 * 2 ** Math.min(attempt, 5)))
+            if (!pauseRequested) emit({ status: 'running', message: 'جاري التحميل… يمكنك التنقل بين الأقسام ولن يتوقف.' })
+          }
+        }
+        if (saved) {
+          done += 1
+          emit({ done, status: 'running' })
+          if (Date.now() - lastPersist > 2000) { lastPersist = Date.now(); persist() }
+        }
+      }
+    }
+    await Promise.all(Array.from({ length: parallel }, () => worker()))
+
+    if (pauseRequested) {
+      emit({ status: 'paused', done, message: 'تم الإيقاف بطلبك. الصفحات المحفوظة باقية، واضغط استكمال متى شئت.' })
+      persist()
+      announceMushafDownloadsChanged()
+      return
+    }
+    const verified = await inspectMushafDownloads()
+    const finalDone = targets.reduce((sum, id) => sum + verified.completed[id].size, 0)
+    const complete = targets.every((id) => verified.completed[id].size === TOTAL_MUSHAF_PAGES)
+    emit({
+      status: complete ? 'complete' : 'waiting',
+      done: finalDone,
+      message: complete ? 'اكتمل حفظ الصفحات بالكامل.' : 'تبقى صفحات قليلة. سيستكمل التحميل تلقائيًا.',
+    })
+    persist()
+    announceMushafDownloadsChanged()
+    if (!complete && !pauseRequested) {
+      // Anything still missing goes through another automatic pass.
+      running = false
+      await sleep(5000)
+      if (!pauseRequested && state.status === 'waiting') return runJob(targets)
+    }
+  } catch {
+    if (!pauseRequested) {
+      emit({ status: 'waiting', message: 'حدث تعثر مؤقت. سيستكمل التحميل تلقائيًا.' })
+      persist()
+      running = false
+      await sleep(5000)
+      if (!pauseRequested) return runJob(targets)
+    }
+  } finally {
+    running = false
+  }
+}
+
+export function startMushafDownload(targets: RiwayaId[], title = 'تحميل صفحات المصحف'): void {
+  const unique = [...new Set(targets)]
+  if (!unique.length) return
+  pauseRequested = false
+  emit({ status: 'running', title, targets: unique, message: 'جاري تجهيز التحميل…' })
+  persist()
+  wake()
+  if (!running) void runJob(unique)
+}
+
+export function pauseDownload(): void {
+  pauseRequested = true
+  wake()
+  if (!running) {
+    emit({ status: 'paused', message: 'تم الإيقاف بطلبك. الصفحات المحفوظة باقية.' })
+    persist()
+  }
+}
+
+export function resumeDownload(): void {
+  if (!state.targets.length) return
+  pauseRequested = false
+  wake()
+  emit({ status: 'running', message: 'جاري استكمال التحميل تلقائيًا…' })
+  persist()
+  if (!running) void runJob(state.targets)
+}
+
+export function dismissDownload(): void {
+  if (state.status === 'complete' || state.status === 'error') {
+    emit({ status: 'idle', done: 0, total: 0, failed: 0, message: '' })
+    persist()
+  }
+}
+
+/** Call once from the root layout: restores and auto-resumes a saved job. */
+export function initDownloadManager(): void {
+  if (initialized || typeof window === 'undefined') return
+  initialized = true
+  const onWake = () => {
+    wake()
+    if ((state.status === 'waiting') && !running && !pauseRequested && state.targets.length) {
+      void runJob(state.targets)
+    }
+  }
+  window.addEventListener('online', onWake)
+  window.addEventListener('pageshow', onWake)
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) onWake() })
+
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null') as {
+      kind?: string; targets?: RiwayaId[]; paused?: boolean; done?: number; total?: number
+    } | null
+    if (saved?.kind === 'mushaf-pages' && Array.isArray(saved.targets) && saved.targets.length) {
+      emit({
+        status: saved.paused ? 'paused' : 'waiting',
+        title: 'تحميل صفحات المصحف',
+        targets: saved.targets,
+        done: saved.done || 0,
+        total: saved.total || saved.targets.length * TOTAL_MUSHAF_PAGES,
+        message: saved.paused ? 'التحميل موقوف بطلبك.' : 'استكمال التحميل تلقائيًا…',
+      })
+      if (!saved.paused) void runJob(saved.targets)
+    }
+  } catch { /* a corrupt descriptor must not block the app */ }
+}

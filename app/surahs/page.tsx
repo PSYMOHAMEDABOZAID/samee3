@@ -594,7 +594,8 @@ export default function QuranIndexPage() {
   useEffect(() => () => {
     reciterRequestRef.current += 1
     navigationRequestRef.current += 1
-    offlineAbortRef.current?.abort()
+    // Offline saving keeps running across in-app navigation; only the
+    // explicit stop button (cancelOfflineDownload) aborts it.
     deviceAbortRef.current?.abort()
   }, [])
 
@@ -1289,29 +1290,36 @@ export default function QuranIndexPage() {
         )
 
         alreadyDownloaded.delete(surahId)
-        let response: Response
-
-        try {
-          response = await fetch(audioUrl, {
-            cache: 'no-store',
-            mode: 'cors',
-            signal: controller.signal,
-          })
-        } catch (error) {
-          if ((error as DOMException)?.name === 'AbortError') throw error
-
-          response = await fetch(audioUrl, {
-            cache: 'no-store',
-            mode: 'no-cors',
-            signal: controller.signal,
-          })
+        // Retry this surah with backoff and wait out network drops instead
+        // of ending the whole save; only explicit stop aborts.
+        let savedSurah = false
+        for (let attempt = 0; attempt < 30 && !savedSurah; attempt += 1) {
+          if (controller.signal.aborted) throw new DOMException('تم إيقاف الحفظ', 'AbortError')
+          while (!navigator.onLine && !controller.signal.aborted) {
+            setOfflineDownloadLabel('انقطع الاتصال. سيستكمل الحفظ تلقائيًا عند عودة الإنترنت…')
+            await new Promise((resolve) => window.setTimeout(resolve, 3000))
+          }
+          if (controller.signal.aborted) throw new DOMException('تم إيقاف الحفظ', 'AbortError')
+          try {
+            let response: Response
+            try {
+              response = await fetch(audioUrl, { cache: 'no-store', mode: 'cors', signal: controller.signal })
+            } catch (error) {
+              if ((error as DOMException)?.name === 'AbortError') throw error
+              response = await fetch(audioUrl, { cache: 'no-store', mode: 'no-cors', signal: controller.signal })
+            }
+            if (response.type !== 'opaque' && (response.status !== 200 || response.headers.has('Content-Range') || /text\/|json/i.test(response.headers.get('Content-Type') || ''))) {
+              throw new Error(`فشل حفظ السورة رقم ${surahId}`)
+            }
+            await cache.put(audioUrl, response.clone())
+            savedSurah = true
+          } catch (error) {
+            if ((error as DOMException)?.name === 'AbortError') throw error
+            if (attempt === 29) throw error
+            setOfflineDownloadLabel('تعثر الحفظ مؤقتًا. إعادة المحاولة تلقائيًا…')
+            await new Promise((resolve) => window.setTimeout(resolve, Math.min(30000, 1000 * 2 ** Math.min(attempt, 5))))
+          }
         }
-
-        if (response.type !== 'opaque' && (response.status !== 200 || response.headers.has('Content-Range') || /text\/|json/i.test(response.headers.get('Content-Type') || ''))) {
-          throw new Error(`فشل حفظ السورة رقم ${surahId}`)
-        }
-
-        await cache.put(audioUrl, response.clone())
         alreadyDownloaded.add(surahId)
 
         setOfflineDownloadProgress(
