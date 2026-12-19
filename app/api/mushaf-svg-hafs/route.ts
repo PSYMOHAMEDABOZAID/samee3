@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { gunzipSync } from 'node:zlib'
 import { GET as originalSvgRoute } from '../mushaf-svg/route'
 
 export const runtime = 'nodejs'
@@ -47,16 +48,22 @@ export async function GET(request: NextRequest) {
       ? await assets.fetch(new Request(assetUrl))
       : await fetch(assetUrl, { cache: 'no-store' })
 
-    if (asset.ok && asset.body) {
-      return new Response(asset.body, {
-        status: 200,
-        headers: {
-          'Content-Type': 'application/json; charset=utf-8',
-          'Content-Encoding': 'gzip',
-          'Cache-Control': 'public, max-age=31536000, immutable',
-          'X-Content-Type-Options': 'nosniff',
-        },
-      })
+    if (asset.ok) {
+      // فك الضغط فقط: ~165 كيلوبايت ← 600 كيلوبايت، أرخص بكتير من إعادة
+      // بناء الـSVG (fetch + regex + JSON.stringify ≈ 18ms).
+      // لا نرسل Content-Encoding: gzip لأن الحافة تعيد ضغط الرد بنفسها
+      // فتصبح البايتات مضغوطة مرتين ويفشل JSON.parse في المتصفح.
+      const body = gunzipSync(Buffer.from(await asset.arrayBuffer())).toString('utf8')
+      if (body.startsWith('{"success":true')) {
+        return new Response(body, {
+          status: 200,
+          headers: {
+            'Content-Type': 'application/json; charset=utf-8',
+            'Cache-Control': 'public, max-age=31536000, immutable',
+            'X-Content-Type-Options': 'nosniff',
+          },
+        })
+      }
     }
   } catch {
     // نسقط للراوت الأصلي بدل إظهار صفحة مكسورة.
