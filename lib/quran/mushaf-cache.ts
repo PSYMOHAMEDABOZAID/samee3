@@ -12,7 +12,7 @@ export const pageDataUrl = (riwaya: RiwayaId, page: number) => `/quran-data/${ri
  * الحافة بلا تشغيل الـWorker. بقية الروايات المطبوعة ما زالت من الراوت.
  */
 export const pageSvgUrl = (riwaya: RiwayaId, page: number) =>
-  riwaya === 'hafs' ? `/api/mushaf-svg-hafs?page=${page}&v=1` : `/api/mushaf-svg?riwaya=${riwaya}&page=${page}&v=5`
+  riwaya === 'hafs' ? `/api/mushaf-svg-hafs?page=${page}&v=2` : `/api/mushaf-svg?riwaya=${riwaya}&page=${page}&v=5`
 export const pageImageUrl = (riwaya: RiwayaId, page: number) => `/api/mushaf-riwaya-image?riwaya=${riwaya}&page=${page}&v=5`
 export const readingMapUrl = (riwaya: RiwayaId) => `/quran-data/${riwaya}/index.json`
 
@@ -44,7 +44,7 @@ export function cachedPagePart(value: string, origin: string): { riwaya: RiwayaI
     // رسم صفحة حفص من الملف الثابت: /api/mushaf-svg-hafs?page=<n>&v=1
     if (url.pathname === '/api/mushaf-svg-hafs') {
       const page = Number(url.searchParams.get('page'))
-      if (url.origin !== origin || url.searchParams.get('v') !== '1' ||
+      if (url.origin !== origin || url.searchParams.get('v') !== '2' ||
         !Number.isInteger(page) || page < 1 || page > 604) return null
       return { riwaya: 'hafs', page, part: 2 }
     }
