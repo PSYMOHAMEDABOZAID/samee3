@@ -32,7 +32,37 @@ module.exports = (phase) => {
       '/api/quran-now-playing': ['./data/mushaf/*.text.json.gz'],
     },
     typescript: { ignoreBuildErrors: false },
-    webpack: (config, { isServer }) => {
+    webpack: (config, { isServer, webpack }) => {
+      if (!isServer) {
+        // Next's own client runtime ships logical assignment (Chrome 85+) even with a
+        // Chrome 80 browserslist target. Rewrite the emitted member-expression form
+        // to the equivalent Chrome 80 syntax so old TV WebViews can parse chunks.
+        config.plugins.push({
+          apply(compiler) {
+            compiler.hooks.compilation.tap('Samee3LegacySyntax', (compilation) => {
+              compilation.hooks.processAssets.tap(
+                { name: 'Samee3LegacySyntax', stage: webpack.Compilation.PROCESS_ASSETS_STAGE_REPORT },
+                (assets) => {
+                  const member = String.raw`[A-Za-z_$][\w$]*(?:\[[^\]\n]+\]|\.[A-Za-z_$][\w$]*)+`
+                  const rhs = String.raw`(?:[A-Za-z_$][\w$]*(?:\([^()\n]*\))?|\d+|true|false|null)`
+                  const transforms = [
+                    [new RegExp(`(${member})\\?\\?=(${rhs})`, 'g'), '($1??($1=$2))'],
+                    [new RegExp(`(${member})\\|\\|=(${rhs})`, 'g'), '($1||($1=$2))'],
+                    [new RegExp(`(${member})&&=(${rhs})`, 'g'), '($1&&($1=$2))'],
+                  ]
+                  for (const [name, asset] of Object.entries(assets)) {
+                    if (!name.endsWith('.js')) continue
+                    let source = asset.source().toString()
+                    const before = source
+                    for (const [regex, replacement] of transforms) source = source.replace(regex, replacement)
+                    if (source !== before) compilation.updateAsset(name, new webpack.sources.RawSource(source))
+                  }
+                },
+              )
+            })
+          },
+        })
+      }
       if (isServer) {
         const stub = join(__dirname, 'lib', 'firebase-server-stub.js')
         config.resolve.alias = {
