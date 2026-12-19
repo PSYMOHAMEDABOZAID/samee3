@@ -61,7 +61,7 @@ import { resolveOfflineAudio } from '@/lib/samee3-audio-offline'
 import { ayahForElement, matchesBookmark } from '@/lib/quran/ayah-identity'
 import { juzForAyah, parseReadingMap, readingReference, type VerseLocation } from '@/lib/quran/reading-map'
 import { HAFS_JUZ_RANGES } from '@/lib/quran/juz-boundaries'
-import { pageDataUrl, pageSvgUrl, pageImageUrl, readingMapUrl, rememberPage, fetchMushafJson } from '@/lib/quran/mushaf-cache'
+import { pageDataUrl, pageSvgUrl, pageImageUrl, readingMapUrl, rememberPage, fetchMushafJson, matchPageCache, matchReadingMapCache } from '@/lib/quran/mushaf-cache'
 
 // المصحف المجمع لمشاري العفاسي هو الافتراضي للمصحف (حفص).
 const DEFAULT_RECITER_API_ID = ALAFASY_COLLECTED_RECITER_ID
@@ -2073,7 +2073,7 @@ export default function MushafPage() {
     try {
       if ('caches' in window) {
         const primaryCache = await caches.open(SAMEE3_MUSHAF_PAGE_CACHE_NAME)
-        const cachedResponse = (await primaryCache.match(url)) || (await caches.match(url))
+        const cachedResponse = (await matchPageCache(primaryCache, riwaya, safePage)) || (await caches.match(url))
         if (cachedResponse) {
           const data = await cachedResponse.json()
           const result = {
@@ -2140,7 +2140,7 @@ export default function MushafPage() {
       let cache: Cache | null = null
       try {
         cache = await caches.open(SAMEE3_MUSHAF_PAGE_CACHE_NAME)
-        const response = await cache.match(url)
+        const response = await matchReadingMapCache(cache, targetRiwaya)
         if (response?.ok) {
           const payload = await response.json()
           const rows = parseReadingMap(payload.locations)

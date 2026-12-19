@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { ArrowRight, Check, RefreshCw, X, Trophy, Share2, Swords } from 'lucide-react'
+import { pageDataUrl } from '@/lib/quran/mushaf-cache'
 
 type Ayah = { numberInSurah: number; text: string; surah: { number: number; name: string } }
 type Question = { surahName: string; surahNumber: number; ayahNumber: number; prompt: string; options: string[]; answer: number }
@@ -36,7 +37,7 @@ function shuffle<T>(list: T[], rand: Rand = Math.random): T[] {
 }
 
 async function loadPage(page: number): Promise<Ayah[]> {
-  const res = await fetch(`/api/quran?riwaya=hafs&page=${page}`, { cache: 'force-cache' })
+  const res = await fetch(pageDataUrl('hafs', page), { cache: 'force-cache' })
   const data = await res.json()
   if (!data?.success || !Array.isArray(data.ayahs)) throw new Error('load')
   return data.ayahs as Ayah[]

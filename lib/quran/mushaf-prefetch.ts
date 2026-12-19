@@ -1,6 +1,6 @@
 'use client'
 
-import { MUSHAF_PAGE_CACHE, pageDataUrl, pageImageUrl, pageSvgUrl, readingMapUrl } from './mushaf-cache'
+import { MUSHAF_PAGE_CACHE, pageDataUrl, pageImageUrl, pageSvgUrl, readingMapUrl, matchPageCache, matchReadingMapCache } from './mushaf-cache'
 import type { RiwayaId } from './Samee3DataAdapter'
 
 /**
@@ -44,7 +44,7 @@ export async function prefetchMushafPage(riwaya: RiwayaId, page: number, signal?
 
   try {
     const indexUrl = readingMapUrl(riwaya)
-    if (!await cache.match(indexUrl)) {
+    if (!await matchReadingMapCache(cache, riwaya)) {
       const response = await fetchWithTimeout(indexUrl, { cache: 'force-cache', headers: { Accept: 'application/json' } }, signal)
       if (!response.ok) return false
       const data = await response.clone().json().catch(() => null) as { locations?: unknown } | null
@@ -56,7 +56,7 @@ export async function prefetchMushafPage(riwaya: RiwayaId, page: number, signal?
   let pageOk = false
   const pageUrl = pageDataUrl(riwaya, safePage)
   try {
-    const cached = await cache.match(pageUrl)
+    const cached = await matchPageCache(cache, riwaya, safePage)
     if (cached && ayahsOf(await cached.clone().json().catch(() => null)).length) pageOk = true
   } catch { /* fall through to network */ }
   if (!pageOk && navigator.onLine) {

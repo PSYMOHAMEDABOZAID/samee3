@@ -1,10 +1,29 @@
 import type { RiwayaId } from './Samee3DataAdapter'
 
 export const MUSHAF_PAGE_CACHE = 'samee3-mushaf-pages-v2'
-export const pageDataUrl = (riwaya: RiwayaId, page: number) => `/api/quran?riwaya=${riwaya}&page=${page}&v=6`
+/*
+ * صفحة المصحف وفهرس القراءة ملفات ثابتة تُبنى مسبقًا في public/quran-data
+ * (scripts/build-quran-static.mjs) وتُقدَّم كأصول ثابتة على الحافة، فلا يشغّل
+ * قراءة الصفحة الـWorker ولا يعيد قراءة المصحف كله في كل طلب.
+ */
+export const pageDataUrl = (riwaya: RiwayaId, page: number) => `/quran-data/${riwaya}/${page}.json`
 export const pageSvgUrl = (riwaya: RiwayaId, page: number) => `/api/mushaf-svg?riwaya=${riwaya}&page=${page}&v=5`
 export const pageImageUrl = (riwaya: RiwayaId, page: number) => `/api/mushaf-riwaya-image?riwaya=${riwaya}&page=${page}&v=5`
-export const readingMapUrl = (riwaya: RiwayaId) => `/api/quran?riwaya=${riwaya}&mode=index&v=1`
+export const readingMapUrl = (riwaya: RiwayaId) => `/quran-data/${riwaya}/index.json`
+
+/** الإصدارات السابقة خزّنت نفس البيانات تحت مفاتيح /api/quran. */
+const legacyPageDataUrl = (riwaya: RiwayaId, page: number) => `/api/quran?riwaya=${riwaya}&page=${page}&v=6`
+const legacyReadingMapUrl = (riwaya: RiwayaId) => `/api/quran?riwaya=${riwaya}&mode=index&v=1`
+
+/** قراءة الصفحة من الذاكرة مع احترام ما نزّله إصدار أقدم. */
+export async function matchPageCache(cache: Cache, riwaya: RiwayaId, page: number): Promise<Response | undefined> {
+  return (await cache.match(pageDataUrl(riwaya, page))) || (await cache.match(legacyPageDataUrl(riwaya, page)))
+}
+
+/** فهرس القراءة من الذاكرة مع احترام ما نزّله إصدار أقدم. */
+export async function matchReadingMapCache(cache: Cache, riwaya: RiwayaId): Promise<Response | undefined> {
+  return (await cache.match(readingMapUrl(riwaya))) || (await cache.match(legacyReadingMapUrl(riwaya)))
+}
 
 const VERSIONS: Record<string, { version: string; part: number }> = {
   '/api/quran': { version: '6', part: 1 },
@@ -17,6 +36,13 @@ const RIWAYAT = new Set(['hafs', 'warsh', 'qalun', 'douri', 'shubah', 'sousi', '
 export function cachedPagePart(value: string, origin: string): { riwaya: RiwayaId; page: number; part: number } | null {
   try {
     const url = new URL(value, origin)
+    // الملفات الثابتة: /quran-data/<riwaya>/<page>.json
+    const staticPage = url.pathname.match(/^\/quran-data\/([a-z]+)\/(\d+)\.json$/)
+    if (staticPage) {
+      const page = Number(staticPage[2])
+      if (url.origin !== origin || !RIWAYAT.has(staticPage[1]) || !Number.isInteger(page) || page < 1 || page > 604) return null
+      return { riwaya: staticPage[1] as RiwayaId, page, part: 1 }
+    }
     const definition = VERSIONS[url.pathname]
     const riwaya = url.searchParams.get('riwaya') || ''
     const page = Number(url.searchParams.get('page'))

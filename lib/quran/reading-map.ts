@@ -40,7 +40,7 @@ export function parseReadingMap(value: unknown): VerseLocation[] {
   })
 }
 import type { RiwayaId } from './Samee3DataAdapter'
-import { fetchMushafJson, MUSHAF_PAGE_CACHE, readingMapUrl } from './mushaf-cache'
+import { fetchMushafJson, MUSHAF_PAGE_CACHE, readingMapUrl, matchReadingMapCache } from './mushaf-cache'
 
 const maps = new Map<RiwayaId, VerseLocation[]>()
 const requests = new Map<RiwayaId, Promise<VerseLocation[]>>()
@@ -56,7 +56,7 @@ export async function loadReadingLocations(riwaya: RiwayaId): Promise<VerseLocat
     let cache: Cache | undefined
     try {
       cache = await caches.open(MUSHAF_PAGE_CACHE)
-      const response = await cache.match(url)
+      const response = await matchReadingMapCache(cache, riwaya)
       if (response?.ok) {
         const payload = await response.json()
         const rows = parseReadingMap(payload.locations)
