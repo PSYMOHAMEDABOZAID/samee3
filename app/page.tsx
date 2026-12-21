@@ -675,6 +675,13 @@ export default function HomePage() {
             />
 
             <QuickServiceCard
+              href="/short-lessons"
+              icon={Clapperboard}
+              title="دروس مختصرة"
+              description="السيرة النبوية — وشهادة عند الإتمام"
+            />
+
+            <QuickServiceCard
               href="/messages"
               icon={MessageCircle}
               title="تواصل مع الإدارة"
