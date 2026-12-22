@@ -178,7 +178,22 @@ const SURAH_NAMES = [
   'النصر', 'المسد', 'الإخلاص', 'الفلق', 'الناس',
 ] as const
 
-const FLOATING_AYAH_KEY = 'samee3_floating_ayah_v1'
+const FLOATING_AYAH_KEY = 'samee3_floating_ayah_v2'
+const RIWAYA_LABELS: Record<string, string> = {
+  hafs: 'حفص عن عاصم', warsh: 'ورش عن نافع', qalun: 'قالون عن نافع',
+  douri: 'الدوري عن أبي عمرو', sousi: 'السوسي عن أبي عمرو',
+  shubah: 'شعبة عن عاصم', bazzi: 'البزي عن ابن كثير',
+}
+function arabicDigits(value: number) {
+  return String(value).replace(/\d/g, digit => '٠١٢٣٤٥٦٧٨٩'[Number(digit)])
+}
+// Exact mushaf typography: the reader's text page uses 'Amiri Quran'; Bazzi and
+// Sousi use their bundled KFGQPC-matched Samee3 fonts (see app/globals.css).
+function mushafFontFamily(riwaya: string) {
+  return riwaya === 'sousi' || riwaya === 'bazzi'
+    ? `"Samee3-${riwaya}", 'Amiri Quran', serif`
+    : `'Amiri Quran', 'Amiri', serif`
+}
 
 function activeAyahNumber(
   timings: Array<{ ayah?: number; start_time?: number; end_time?: number }>,
@@ -220,9 +235,12 @@ export default function PersistentAudioPlayer() {
   const [ayahWindowOn, setAyahWindowOn] = useState(false)
   const [ayahWindowWidth, setAyahWindowWidth] = useState(380)
   const [ayahWindowPoint, setAyahWindowPoint] = useState<MiniPoint | null>(null)
-  const [currentAyah, setCurrentAyah] = useState<{ surah: number; ayah: number; text: string } | null>(null)
+  const [currentAyah, setCurrentAyah] = useState<{ surah: number; ayah: number; text: string; riwaya: string } | null>(null)
+  const [ayahScale, setAyahScale] = useState(1)
   const ayahTextsRef = useRef<Map<string, Map<number, string>>>(new Map())
   const ayahDragRef = useRef<{ id: number; startX: number; startY: number; originLeft: number; originTop: number } | null>(null)
+  const ayahPointersRef = useRef<Map<number, { x: number; y: number }>>(new Map())
+  const ayahPinchRef = useRef<{ distance: number; width: number; scale: number } | null>(null)
 
   // A persistent Next.js layout preserves React state during client navigation.
   // Some PWA routes still cause a full reload, so restore the last mini UI too.
@@ -240,17 +258,25 @@ export default function PersistentAudioPlayer() {
     try {
       const saved: unknown = JSON.parse(localStorage.getItem(FLOATING_AYAH_KEY) || 'null')
       if (saved && typeof saved === 'object') {
-        const value = saved as { on?: unknown; width?: unknown }
+        const value = saved as { on?: unknown; width?: unknown; scale?: unknown; point?: unknown }
         if (value.on === true) setAyahWindowOn(true)
         if (typeof value.width === 'number' && Number.isFinite(value.width)) {
-          setAyahWindowWidth(Math.min(560, Math.max(260, value.width)))
+          setAyahWindowWidth(Math.min(640, Math.max(240, value.width)))
+        }
+        if (typeof value.scale === 'number' && Number.isFinite(value.scale)) {
+          setAyahScale(Math.min(1.8, Math.max(0.7, value.scale)))
+        }
+        const point = value.point as { left?: unknown; top?: unknown } | null
+        if (point && typeof point.left === 'number' && typeof point.top === 'number' &&
+          Number.isFinite(point.left) && Number.isFinite(point.top)) {
+          setAyahWindowPoint({ left: point.left, top: point.top })
         }
       }
     } catch { /* Floating ayah window is optional. */ }
   }, [])
 
-  const saveAyahWindow = (on: boolean, width: number) => {
-    try { localStorage.setItem(FLOATING_AYAH_KEY, JSON.stringify({ on, width })) } catch { /* optional */ }
+  const saveAyahWindow = (on: boolean, width: number, scale = ayahScale, point = ayahWindowPoint) => {
+    try { localStorage.setItem(FLOATING_AYAH_KEY, JSON.stringify({ on, width, scale, point })) } catch { /* optional */ }
   }
   const toggleAyahWindow = () => {
     setAyahWindowOn(previous => {
@@ -260,8 +286,10 @@ export default function PersistentAudioPlayer() {
   }
   const resizeAyahWindow = (delta: number) => {
     setAyahWindowWidth(previous => {
-      const next = Math.min(560, Math.max(260, previous + delta))
-      saveAyahWindow(ayahWindowOn, next)
+      const next = Math.min(640, Math.max(240, previous + delta))
+      const nextScale = Math.min(1.8, Math.max(0.7, ayahScale + delta / 320))
+      setAyahScale(nextScale)
+      saveAyahWindow(ayahWindowOn, next, nextScale)
       return next
     })
   }
@@ -404,9 +432,9 @@ export default function PersistentAudioPlayer() {
   }, [isMushafPage])
 
   // Floating ayah window: follows the exact reciter timings already attached
-  // to the persistent mushaf audio element. It never shows inside the Mushaf
-  // reader itself; leaving the reader brings it back if the user left it on.
-  const showAyahWindow = ayahWindowOn && !isMushafPage && Boolean(mushaf?.src && mushaf.surah)
+  // to the persistent mushaf audio element. Mohamed's final correction: it
+  // shows everywhere when toggled on, including inside the Mushaf itself.
+  const showAyahWindow = ayahWindowOn && Boolean(mushaf?.src && mushaf.surah)
   useEffect(() => {
     if (!showAyahWindow || !mushaf) return
     let cancelled = false
@@ -429,6 +457,7 @@ export default function PersistentAudioPlayer() {
       } catch { /* Keep showing surah/ayah from player state without text. */ }
     }
     void loadTexts()
+    try { void document.fonts?.load(`28px ${mushafFontFamily(riwaya).split(',')[0]}`) } catch { /* font-display handles it */ }
     const tick = () => {
       const element = mushafElement()
       if (!element || Number(element.__samee3Surah || 0) !== surah) return
@@ -437,10 +466,11 @@ export default function PersistentAudioPlayer() {
       if (!ayah) return
       const text = ayahTextsRef.current.get(cacheKey)?.get(ayah) || ''
       setCurrentAyah(previous => previous && previous.surah === surah &&
-        previous.ayah === ayah && previous.text === text ? previous : { surah, ayah, text })
+        previous.ayah === ayah && previous.text === text && previous.riwaya === riwaya
+        ? previous : { surah, ayah, text, riwaya })
     }
     tick()
-    const interval = window.setInterval(tick, 500)
+    const interval = window.setInterval(tick, 150)
     return () => { cancelled = true; window.clearInterval(interval) }
   }, [showAyahWindow, mushaf?.surah, mushaf?.riwaya, mushaf?.src])
 
@@ -668,65 +698,139 @@ export default function PersistentAudioPlayer() {
   }
   const openTimer = () => window.dispatchEvent(new Event('samee3:open-sleep-timer'))
 
+  const ayahMatches = currentAyah && mushaf && currentAyah.surah === mushaf.surah &&
+    currentAyah.riwaya === (mushaf.riwaya || 'hafs') ? currentAyah : null
+  const ayahFontSize = Math.round((ayahMatches && ayahMatches.text.length > 420 ? 21 :
+    ayahMatches && ayahMatches.text.length > 220 ? 24 : 27) * ayahScale)
+
+  // One-finger drag on the header; two-finger pinch anywhere on the frame
+  // resizes width + mushaf font together, smoothly, like a photo.
+  const ayahPointerDown = (event: ReactPointerEvent<HTMLElement>) => {
+    ayahPointersRef.current.set(event.pointerId, { x: event.clientX, y: event.clientY })
+    try { event.currentTarget.setPointerCapture(event.pointerId) } catch { /* older Safari */ }
+    if (ayahPointersRef.current.size === 2) {
+      const [a, b] = [...ayahPointersRef.current.values()]
+      ayahPinchRef.current = {
+        distance: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)),
+        width: ayahWindowWidth, scale: ayahScale,
+      }
+      ayahDragRef.current = null
+    } else if (ayahPointersRef.current.size === 1) {
+      const frame = (event.currentTarget.closest('section') as HTMLElement | null)
+      const rectangle = frame?.getBoundingClientRect()
+      if (rectangle) ayahDragRef.current = {
+        id: event.pointerId, startX: event.clientX, startY: event.clientY,
+        originLeft: rectangle.left, originTop: rectangle.top,
+      }
+    }
+  }
+  const ayahPointerMove = (event: ReactPointerEvent<HTMLElement>) => {
+    if (!ayahPointersRef.current.has(event.pointerId)) return
+    ayahPointersRef.current.set(event.pointerId, { x: event.clientX, y: event.clientY })
+    const pinch = ayahPinchRef.current
+    if (pinch && ayahPointersRef.current.size >= 2) {
+      const [a, b] = [...ayahPointersRef.current.values()]
+      const ratio = Math.hypot(a.x - b.x, a.y - b.y) / pinch.distance
+      const maxWidth = Math.min(640, window.innerWidth * 0.96)
+      setAyahWindowWidth(clamp(pinch.width * ratio, 240, maxWidth))
+      setAyahScale(clamp(pinch.scale * ratio, 0.7, 1.8))
+      return
+    }
+    const gesture = ayahDragRef.current
+    if (!gesture || gesture.id !== event.pointerId) return
+    const width = Math.min(window.innerWidth * 0.96, ayahWindowWidth)
+    setAyahWindowPoint({
+      left: clamp(gesture.originLeft + event.clientX - gesture.startX, 4, Math.max(4, window.innerWidth - width - 4)),
+      top: clamp(gesture.originTop + event.clientY - gesture.startY, 4, Math.max(4, window.innerHeight - 150)),
+    })
+  }
+  const ayahPointerEnd = (event: ReactPointerEvent<HTMLElement>) => {
+    ayahPointersRef.current.delete(event.pointerId)
+    if (ayahPointersRef.current.size < 2 && ayahPinchRef.current) {
+      ayahPinchRef.current = null
+      saveAyahWindow(ayahWindowOn, ayahWindowWidth, ayahScale)
+    }
+    if (ayahDragRef.current?.id === event.pointerId) {
+      ayahDragRef.current = null
+      saveAyahWindow(ayahWindowOn, ayahWindowWidth, ayahScale)
+    }
+  }
+
   const floatingAyah = showAyahWindow && !dismissed && mushaf ? (
     <section
       dir="rtl"
       aria-label="الآية التي تُتلى الآن"
       style={{
-        width: `min(92vw, ${ayahWindowWidth}px)`,
+        width: `min(96vw, ${ayahWindowWidth}px)`,
         ...(ayahWindowPoint
           ? { left: `${ayahWindowPoint.left}px`, top: `${ayahWindowPoint.top}px`, right: 'auto', bottom: 'auto', transform: 'none' }
           : {}),
       }}
-      className="fixed bottom-[calc(11rem+env(safe-area-inset-bottom))] left-1/2 z-[104] -translate-x-1/2 overflow-hidden rounded-[22px] border border-[#dfc99d] bg-[#fffdf8]/[0.98] text-[#153f48] shadow-[0_14px_40px_rgba(12,49,63,0.25)] backdrop-blur-xl"
+      className="fixed bottom-[calc(11rem+env(safe-area-inset-bottom))] left-1/2 z-[104] -translate-x-1/2 select-none overflow-hidden rounded-[26px] border border-[#c9a45c] bg-[#fffdf7] text-[#171b20] shadow-[0_22px_55px_rgba(23,50,60,0.32)] ring-1 ring-[#e8d9b8]"
     >
+      <style>{`@keyframes samee3-ayah-in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}`}</style>
+      <div className="pointer-events-none absolute inset-[5px] rounded-[21px] border border-[#e3cea7]" aria-hidden="true" />
       <div
-        className="flex cursor-grab touch-none select-none items-center gap-1 border-b border-[#f0e6d4] px-3 py-1.5 active:cursor-grabbing"
-        onPointerDown={event => {
-          const parent = event.currentTarget.parentElement
-          if (!parent) return
-          const rectangle = parent.getBoundingClientRect()
-          ayahDragRef.current = {
-            id: event.pointerId, startX: event.clientX, startY: event.clientY,
-            originLeft: rectangle.left, originTop: rectangle.top,
-          }
-          try { event.currentTarget.setPointerCapture(event.pointerId) } catch { /* older Safari */ }
-        }}
-        onPointerMove={event => {
-          const gesture = ayahDragRef.current
-          if (!gesture || gesture.id !== event.pointerId) return
-          const width = Math.min(window.innerWidth * 0.92, ayahWindowWidth)
-          setAyahWindowPoint({
-            left: clamp(gesture.originLeft + event.clientX - gesture.startX, 4, Math.max(4, window.innerWidth - width - 4)),
-            top: clamp(gesture.originTop + event.clientY - gesture.startY, 4, Math.max(4, window.innerHeight - 140)),
-          })
-        }}
-        onPointerUp={() => { ayahDragRef.current = null }}
-        onPointerCancel={() => { ayahDragRef.current = null }}
+        className="relative flex cursor-grab touch-none items-center gap-1 px-4 pb-1 pt-3 active:cursor-grabbing"
+        onPointerDown={ayahPointerDown} onPointerMove={ayahPointerMove}
+        onPointerUp={ayahPointerEnd} onPointerCancel={ayahPointerEnd}
       >
-        <p className="min-w-0 flex-1 truncate text-[12px] font-extrabold text-[#15586e]">
-          سورة {SURAH_NAMES[mushaf.surah - 1] || ''}{currentAyah && currentAyah.surah === mushaf.surah ? ` · الآية ${currentAyah.ayah}` : ''}
-          <span className="font-medium text-slate-500"> · {mushaf.reciter}</span>
+        <span aria-hidden="true" className="text-[15px] text-[#a86e2e]">❧</span>
+        <p className="min-w-0 flex-1 truncate text-center text-[17px] font-bold leading-7 text-[#392b1e]"
+          style={{ fontFamily: `'Aref Ruqaa', 'Amiri', serif` }}>
+          سورة {SURAH_NAMES[mushaf.surah - 1] || ''}
+          {ayahMatches ? <span className="text-[#9b7638]"> · الآية {arabicDigits(ayahMatches.ayah)}</span> : null}
         </p>
+        <span aria-hidden="true" className="text-[15px] text-[#a86e2e]">☙</span>
         <button type="button" onClick={() => resizeAyahWindow(-40)} aria-label="تصغير نافذة الآية" title="تصغير"
+          onPointerDown={event => event.stopPropagation()}
           className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[#92754a] hover:bg-[#f6efdf]">
           <Minus size={16} />
         </button>
         <button type="button" onClick={() => resizeAyahWindow(40)} aria-label="تكبير نافذة الآية" title="تكبير"
+          onPointerDown={event => event.stopPropagation()}
           className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[#92754a] hover:bg-[#f6efdf]">
           <Plus size={16} />
         </button>
         <button type="button" onClick={toggleAyahWindow} aria-label="إغلاق نافذة الآية" title="إغلاق النافذة"
+          onPointerDown={event => event.stopPropagation()}
           className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[#8b6a50] hover:bg-[#fff0e8]">
           <X size={16} />
         </button>
       </div>
-      <p className="max-h-[38vh] overflow-y-auto px-4 py-3 text-center text-[19px] font-medium leading-[2.1]">
-        {currentAyah && currentAyah.surah === mushaf.surah && currentAyah.text
-          ? currentAyah.text
-          : currentAyah && currentAyah.surah === mushaf.surah
-            ? `الآية ${currentAyah.ayah} من سورة ${SURAH_NAMES[mushaf.surah - 1] || ''}`
-            : `سورة ${SURAH_NAMES[mushaf.surah - 1] || ''}`}
+      <p className="relative px-4 text-center text-[11px] font-bold text-[#9a7850]">
+        {RIWAYA_LABELS[mushaf.riwaya || 'hafs'] || mushaf.riwaya} · {mushaf.reciter}
+      </p>
+      <div
+        className="relative max-h-[42vh] overflow-y-auto px-5 pb-2 pt-1"
+        style={{ touchAction: 'none' }}
+        onPointerDown={ayahPointerDown} onPointerMove={ayahPointerMove}
+        onPointerUp={ayahPointerEnd} onPointerCancel={ayahPointerEnd}
+      >
+        <span aria-hidden="true" className="block text-center text-[20px] leading-5 text-[#b48d4e]">۞</span>
+        <p
+          key={ayahMatches ? `${ayahMatches.riwaya}:${ayahMatches.surah}:${ayahMatches.ayah}` : 'waiting'}
+          dir="rtl"
+          className="py-1 text-center"
+          style={{
+            fontFamily: mushafFontFamily(mushaf.riwaya || 'hafs'),
+            fontSize: `${ayahFontSize}px`,
+            lineHeight: 2.15,
+            textAlign: 'justify',
+            textAlignLast: 'center',
+            overflowWrap: 'break-word',
+            animation: 'samee3-ayah-in .35s ease both',
+          }}
+        >
+          {ayahMatches?.text
+            ? <>{ayahMatches.text} <span className="whitespace-nowrap text-[#98743c]" style={{ fontSize: '0.72em' }}>﴿{arabicDigits(ayahMatches.ayah)}﴾</span></>
+            : ayahMatches
+              ? `الآية ${arabicDigits(ayahMatches.ayah)} من سورة ${SURAH_NAMES[mushaf.surah - 1] || ''}`
+              : `سورة ${SURAH_NAMES[mushaf.surah - 1] || ''}`}
+        </p>
+      </div>
+      <p className="relative pb-2.5 text-center text-[10px] font-bold text-[#b49b6d]">
+        اسحب للتحريك · قرّب أو بعّد إصبعين للتكبير والتصغير
       </p>
     </section>
   ) : null
@@ -848,7 +952,7 @@ export default function PersistentAudioPlayer() {
           {showMushaf && <button type="button" onClick={toggleAyahWindow}
             aria-pressed={ayahWindowOn}
             aria-label={ayahWindowOn ? 'إيقاف نافذة الآية العائمة' : 'تشغيل نافذة الآية العائمة'}
-            title="نافذة الآية العائمة خارج المصحف"
+            title="نافذة الآية العائمة"
             className={`flex min-h-9 items-center gap-1.5 rounded-full border px-3 text-xs font-extrabold transition active:scale-95 ${ayahWindowOn ? 'border-[#15586e] bg-[#15586e] text-white' : 'border-[#e8d9bd] bg-[#fbf4e8] text-[#85632f]'}`}>
             <BookOpenText size={16} aria-hidden="true" />
             <span>نافذة الآية</span>
