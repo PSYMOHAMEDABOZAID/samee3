@@ -324,6 +324,16 @@ export default function LessonClient({ lesson }: { lesson: ShortLesson }) {
         <h3 className="font-bold text-[#234956]">المصدر والمصادر</h3>
         <p className="mt-2 text-sm leading-7 text-[#40565e]">{lesson.description}</p>
         <p className="mt-2 text-sm leading-7 text-[#40565e]">{lesson.credit}</p>
+        {lesson.materialUrl && (
+          <a
+            href={lesson.materialUrl}
+            target="_blank"
+            rel="noreferrer"
+            className="mt-4 flex w-full items-center justify-center gap-2 rounded-2xl bg-[#175e4c] px-4 py-3 text-sm font-bold text-white"
+          >
+            <Download size={18} /> {lesson.materialLabel || 'تحميل المادة العلمية'}
+          </a>
+        )}
         {lesson.originalUrl && (
           <a
             href={lesson.originalUrl}
