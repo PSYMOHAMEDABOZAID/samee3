@@ -82,6 +82,24 @@ const sunanTitles = [
   'صلاة الوتر',
 ]
 
+const sahabaTitles = [
+  'فضائل الصحابة',
+  'معاذ بن جبل رضي الله عنه',
+  'عبد الله بن سلام رضي الله عنه',
+  'سالم مولى أبي حذيفة رضي الله عنه',
+  'عبد الله بن عباس رضي الله عنهما',
+  'عبد الله بن حذافة السهمي رضي الله عنه',
+  'الطفيل بن عمرو الدوسي رضي الله عنه',
+  'أبو الدرداء رضي الله عنه',
+  'أبو أيوب الأنصاري رضي الله عنه',
+  'أبو ذر الغفاري رضي الله عنه',
+  'أُبيّ بن كعب رضي الله عنه',
+  'عبادة بن الصامت رضي الله عنه',
+  'حارثة بن النعمان رضي الله عنه',
+  'البراء بن مالك رضي الله عنه',
+  'أبو موسى الأشعري رضي الله عنه',
+]
+
 export const SHORT_LESSONS: ShortLesson[] = [
   {
     slug: 'seera',
@@ -171,6 +189,41 @@ export const SHORT_LESSONS: ShortLesson[] = [
         'l8ZPAMRhaO0',
         'BnjiS6jT_ro',
         'frc9SHHgvnI',
+      ][i] ?? '',
+    })),
+  },
+  {
+    slug: 'sahaba',
+    title: 'قصص الصحابة مختصرة',
+    titleEn: 'Stories of the Companions (Summarized)',
+    subtitle: 'ملخص سلسلة قصص الصحابة للشيخ علاء حامد',
+    description:
+      'خمس عشرة حلقة مختصرة، نحو عشر دقائق للحلقة، تلخّص سلسلة «قصص الصحابة» للشيخ علاء حامد بأمانة واختصار، من فضائل الصحابة إلى سير أعلامهم رضي الله عنهم. الملخص لا يغني عن مشاهدة الحلقات الأصلية كاملة.',
+    credit:
+      'السلسلة الأصلية: «قصص الصحابة» للشيخ علاء حامد. المصادر والمراجع كما وردت في الحلقات الأصلية، ومتى ورد قرآن في الحلقات فتلاوته بصوت الشيخ محمد صديق المنشاوي رحمه الله. إعداد: الأخصائي النفسي محمد أبو زيد.',
+    originalUrl: 'https://youtube.com/playlist?list=PL1i_D1Vw3d5ON4r03awUn6gPbgpCgb9xl',
+    materialUrl:
+      'https://www.mediafire.com/file/ut8eb5arjsgzym0/sahaba-scientific-material-ar.pdf/file',
+    materialLabel: 'تحميل المادة العلمية (74 صفحة PDF)',
+    episodes: sahabaTitles.map((title, i) => ({
+      n: i + 1,
+      title,
+      youtubeId: [
+        '64nxEP-jcDE',
+        '2Y3ENRpwXwc',
+        'N1WOtCKXZnA',
+        'sgrWOMS1FMA',
+        'FBIxQKN36YA',
+        'K9sepP-bwIE',
+        'y90T_FzfMao',
+        'szaMlJS1WNI',
+        'zTABuKIc2yA',
+        'fE2taFIl0jw',
+        'mavXQumBMx0',
+        'fGSlZgVUOCs',
+        'DwqWnZ-ttwo',
+        'qZPiDxB7yqk',
+        'M1fwTKD9jEo',
       ][i] ?? '',
     })),
   },
