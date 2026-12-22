@@ -100,6 +100,25 @@ const sahabaTitles = [
   'أبو موسى الأشعري رضي الله عنه',
 ]
 
+const qasasTitles = [
+  'لماذا قصص القرآن؟',
+  'طالوت وجالوت',
+  'مؤمن آل يس',
+  'عالم انتكس',
+  'أصحاب السبت',
+  'قارون',
+  'مؤمن آل فرعون',
+  'أصحاب الجنة',
+  'سورة الكهف والدجال',
+  'أصحاب الكهف — الجزء الأول',
+  'أصحاب الكهف — الجزء الثاني',
+  'أصحاب الكهف — الجزء الثالث والأخير',
+  'صاحب الجنتين — صراع حضارات',
+  'موسى والخضر — الجزء الأول',
+  'موسى والخضر — الجزء الثاني والأخير',
+  'ذو القرنين — الملك الصالح',
+]
+
 export const SHORT_LESSONS: ShortLesson[] = [
   {
     slug: 'seera',
@@ -224,6 +243,42 @@ export const SHORT_LESSONS: ShortLesson[] = [
         'DwqWnZ-ttwo',
         'qZPiDxB7yqk',
         'M1fwTKD9jEo',
+      ][i] ?? '',
+    })),
+  },
+  {
+    slug: 'qasas-quran',
+    title: 'قصص القرآن مختصرة',
+    titleEn: 'Stories of the Quran (Summarized)',
+    subtitle: 'ملخص سلسلة قصص القرآن للشيخ علاء حامد على قناة المجد العلمية',
+    description:
+      'ست عشرة حلقة مختصرة، نحو عشر دقائق للحلقة، تلخّص سلسلة «قصص القرآن» للشيخ علاء حامد على قناة المجد العلمية بأمانة واختصار، من طالوت وجالوت إلى ذي القرنين. الملخص لا يغني عن مشاهدة الحلقات الأصلية كاملة.',
+    credit:
+      'السلسلة الأصلية: «قصص القرآن» للشيخ علاء حامد على قناة المجد العلمية. المصادر والمراجع كما وردت في الحلقات الأصلية، ومتى ورد قرآن في الحلقات فتلاوته بصوت الشيخ محمد صديق المنشاوي رحمه الله. إعداد: الأخصائي النفسي محمد أبو زيد.',
+    originalUrl: 'https://youtube.com/playlist?list=PL1i_D1Vw3d5O3r_DZ9LtWUWk2SQKQ0rYi',
+    materialUrl:
+      'https://www.mediafire.com/file/y7759b8z5noes89/qasas-quran-scientific-material-ar.pdf/file',
+    materialLabel: 'تحميل المادة العلمية (125 صفحة PDF)',
+    episodes: qasasTitles.map((title, i) => ({
+      n: i + 1,
+      title,
+      youtubeId: [
+        'ngjA0ESZ6CQ',
+        'DjshxBcGgAc',
+        'Iqii0CUaBt4',
+        'mGivL_GdS64',
+        'TaTkh3Z9h1s',
+        'nbzwv5nk3nY',
+        'jRpiuV3gQDw',
+        'SHdTp5tfOWk',
+        'IUueahq3-JM',
+        'yPAW69bjl4c',
+        'XEJ7_cWdWYk',
+        '-J7xQ14Jt-I',
+        'lTjAQ1F2GgY',
+        'EB8v11peaqc',
+        '1gaqyJsrHV0',
+        'zVAk5WHwHFQ',
       ][i] ?? '',
     })),
   },
