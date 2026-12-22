@@ -19,6 +19,9 @@ export interface ShortLesson {
   /** Credit line shown on the lesson page (original series / book / sources). */
   credit: string
   originalUrl?: string
+  /** Downloadable scientific material (e.g. MediaFire PDF). */
+  materialUrl?: string
+  materialLabel?: string
   episodes: ShortLessonEpisode[]
 }
 
@@ -61,6 +64,9 @@ export const SHORT_LESSONS: ShortLesson[] = [
     credit:
       'الكتاب المشروح في السلسلة الأصلية: «هذا الحبيب يا محب» للشيخ أبي بكر الجزائري، مع الاستعانة بـ«الرحيق المختوم» لصفي الرحمن المباركفوري. المصادر المعتمدة: القرآن الكريم، صحيح البخاري، صحيح مسلم، سيرة ابن هشام، زاد المعاد.',
     originalUrl: 'https://youtube.com/playlist?list=PLa4RNTLB5f-tnV8iZmeAmsWhRjv0lCpLb',
+    materialUrl:
+      'https://www.mediafire.com/file/wug46oehfpw3o6x/seera-summary-scientific-material-ar.pdf/file',
+    materialLabel: 'تحميل المادة العلمية (109 صفحة PDF)',
     episodes: seeraTitles.map((title, i) => ({
       n: i + 1,
       title,
