@@ -274,10 +274,10 @@ export default function RootLayout({ children }: Readonly<{ children: ReactNode 
             {children}
           </Suspense>
         </div>
-        <footer aria-label="عن تطبيق سميع" style={{ padding: '20px 16px 110px', textAlign: 'center', lineHeight: 2, fontSize: 14, opacity: 0.85 }}>
-          <p><strong>سميع — تطبيق سميع ومصحف سميع</strong>: القرآن الكريم كاملًا بالمصحف الإلكتروني وبالقراءات العشر وروايات حفص وورش وقالون والبزي والسوسي، مع تلاوات واستماع القرآن بصوت المنشاوي والعفاسي، وأذكار الصباح والمساء وحصن المسلم، ومواقيت الصلاة والأذان، والأحاديث النبوية، وحفظ القرآن والورد اليومي، والدروس المختصرة في السيرة النبوية وقصص القرآن وقصص الصحابة وسنن مهجورة وأصول الإيمان مع شهادة ومادة علمية — مجانًا، وبدون إعلانات، ويعمل دون إنترنت.</p>
-          <nav>
-            <a href="/mushaf">المصحف</a>{' · '}<a href="/adhkar">الأذكار</a>{' · '}<a href="/prayer">مواقيت الصلاة</a>{' · '}<a href="/hadith">الأحاديث</a>{' · '}<a href="/short-lessons">الدروس المختصرة</a>{' · '}<a href="/audio">التلاوات</a>{' · '}<a href="/downloads">تحميل تطبيق سميع</a>
+        <footer aria-label="عن تطبيق سميع" style={{ maxWidth: 720, margin: '0 auto', padding: '12px 16px 96px', textAlign: 'center', lineHeight: 1.9, fontSize: 11.5, opacity: 0.72, borderTop: '1px solid rgba(138,100,45,0.18)' }}>
+          <p style={{ margin: 0 }}><strong>سميع — مصحف سميع</strong>: القرآن بالقراءات العشر، تلاوات وأذكار ومواقيت صلاة وأحاديث ودروس مختصرة — مجانًا، بدون إعلانات، ودون إنترنت.</p>
+          <nav style={{ marginTop: 2 }}>
+            <a href="/mushaf">المصحف</a>{' · '}<a href="/adhkar">الأذكار</a>{' · '}<a href="/prayer">الصلاة</a>{' · '}<a href="/hadith">الأحاديث</a>{' · '}<a href="/short-lessons">الدروس</a>{' · '}<a href="/audio">التلاوات</a>{' · '}<a href="/downloads">التحميل</a>
           </nav>
         </footer>
         <BottomNav />
