@@ -35,25 +35,51 @@ export const TAJWEED_LEGEND: { label: string; color: string }[] = (() => {
   return out
 })()
 
+
+/**
+ * تقسيم الكلمة إلى spans ملوّنة يكسر اتصال الحروف العربية في بعض المتصفحات.
+ * نضيف ZWJ عند الحد فقط إذا كان الحرف قبل الحد يتصل بما بعده والحرف بعده
+ * يقبل الاتصال، فيبقى الشكل متصلًا دون تغيير الحروف نفسها.
+ */
+const NON_JOINING_AFTER = new Set([...'اأإآدذرزوؤةىٰ'])
+const MARKS = /[\u064b-\u065f\u0670\u06d6-\u06ed]/
+function baseLetters(text: string): string[] {
+  return [...text].filter((ch) => !MARKS.test(ch))
+}
+export function joinAcrossSpans(prev: string, next: string): boolean {
+  const a = baseLetters(prev).pop()
+  const b = baseLetters(next)[0]
+  if (!a || !b) return false
+  if (!/[\u0621-\u064a\u0671-\u06d3]/.test(a) || !/[\u0621-\u064a\u0671-\u06d3]/.test(b)) return false
+  return !NON_JOINING_AFTER.has(a) && b !== 'ء'
+}
+const ZWJ = '\u200d'
+
 const TOKEN = /<tajweed class=(\w+)>([^<]*)<\/tajweed>|<span class=end>[^<]*<\/span>|([^<]+)/g
 
 /** يحوّل نص quran.com الملوّن إلى عناصر React دون HTML خام. */
 export function renderTajweed(html: string): ReactNode[] {
-  const nodes: ReactNode[] = []
-  let i = 0
+  const segments: { text: string; rule?: string }[] = []
   for (const m of html.matchAll(TOKEN)) {
-    if (m[1]) {
-      const rule = TAJWEED_RULES[m[1]]
-      nodes.push(
-        <span key={i++} style={rule ? { color: rule.color } : undefined} title={rule?.label}>{m[2]}</span>,
-      )
-    } else if (m[3]) nodes.push(m[3])
+    if (m[1]) segments.push({ text: m[2], rule: m[1] })
+    else if (m[3]) segments.push({ text: m[3] })
   }
-  return nodes
+  return segments.map((segment, i) => {
+    const next = segments[i + 1]
+    const text = next && joinAcrossSpans(segment.text, next.text) ? segment.text + ZWJ : segment.text
+    const prev = segments[i - 1]
+    const joined = prev && joinAcrossSpans(prev.text, segment.text) ? ZWJ + text : text
+    if (!segment.rule) return joined
+    const rule = TAJWEED_RULES[segment.rule]
+    return (
+      <span key={i} style={rule ? { color: rule.color } : undefined} title={rule?.label}>{joined}</span>
+    )
+  })
 }
 
 const cache = new Map<number, Record<string, string> | null>()
 export async function loadTajweedSurah(surah: number): Promise<Record<string, string> | null> {
+  if (!Number.isInteger(surah) || surah < 1 || surah > 114) return null
   if (cache.has(surah)) return cache.get(surah) || null
   try {
     const res = await fetch(`/data/tajweed/${String(surah).padStart(3, '0')}.json`)
@@ -68,31 +94,29 @@ export async function loadTajweedSurah(surah: number): Promise<Record<string, st
 
 /** يحوّل كلمة بصيغة <rule class=..> (قد تكون متداخلة) إلى عناصر React بدون HTML خام. */
 export function renderRuleWord(word: string): ReactNode[] {
-  type Frame = { color?: string; label?: string; kids: ReactNode[] }
-  const root: Frame = { kids: [] }
-  const stack: Frame[] = [root]
-  let key = 0
+  const segments: { text: string; color?: string }[] = []
+  const stack: (string | undefined)[] = []
   for (const m of word.matchAll(/<rule class=([\w-]+)>|<\/rule>|([^<]+)/g)) {
-    if (m[1]) {
-      const rule = TAJWEED_RULES[m[1]]
-      stack.push({ color: rule?.color, label: rule?.label, kids: [] })
-    } else if (m[2]) {
-      stack[stack.length - 1].kids.push(m[2])
-    } else if (stack.length > 1) {
-      const f = stack.pop() as Frame
-      stack[stack.length - 1].kids.push(<span key={key++} style={f.color ? { color: f.color } : undefined}>{f.kids}</span>)
-    }
+    if (m[1]) stack.push(TAJWEED_RULES[m[1]]?.color)
+    else if (m[2]) segments.push({ text: m[2], color: stack[stack.length - 1] })
+    else if (stack.length) stack.pop()
   }
-  while (stack.length > 1) {
-    const f = stack.pop() as Frame
-    stack[stack.length - 1].kids.push(<span key={key++} style={f.color ? { color: f.color } : undefined}>{f.kids}</span>)
-  }
-  return root.kids
+  return segments.map((segment, i) => {
+    const prev = segments[i - 1]
+    const next = segments[i + 1]
+    let text = segment.text
+    if (prev && joinAcrossSpans(prev.text, text)) text = ZWJ + text
+    if (next && joinAcrossSpans(segment.text, next.text)) text += ZWJ
+    return segment.color
+      ? <span key={i} style={{ color: segment.color }}>{text}</span>
+      : text
+  })
 }
 
 const pageCache = new Map<number, TajweedPage>()
 export type TajweedPage = { p: number; l: Record<string, string[]>; s: [number, number][] }
 export async function loadTajweedPage(page: number): Promise<TajweedPage | null> {
+  if (!Number.isInteger(page) || page < 1 || page > 604) return null
   if (pageCache.has(page)) return pageCache.get(page) || null
   try {
     const res = await fetch(`/data/tajweed-pages/${String(page).padStart(3, '0')}.json`)

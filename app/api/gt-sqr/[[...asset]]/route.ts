@@ -93,7 +93,7 @@ export async function GET(
   }
   try {
     const response = await fetch(SOURCE + file.split('/').map(encodeURIComponent).join('/'), {
-      ...(file === 'fonts/Arslan Wessam.ttf' ? { cache: 'no-store' as const } : { next: { revalidate: 86400 } }),
+      cache: 'no-store', // next:{revalidate} errors against the read-only static-assets cache
       signal: AbortSignal.timeout(25000), redirect: 'error',
     })
     if (!response.ok) throw new Error('GT source unavailable')

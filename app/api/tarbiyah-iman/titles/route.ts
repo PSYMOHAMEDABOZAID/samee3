@@ -33,7 +33,7 @@ export async function GET(request: NextRequest) {
 
         const response = await fetch(endpoint, {
           headers: { Accept: 'application/json' },
-          next: { revalidate: 60 * 60 * 24 },
+          cache: 'no-store',
           signal: AbortSignal.timeout(7000),
         })
 

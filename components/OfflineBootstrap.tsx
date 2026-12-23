@@ -30,7 +30,7 @@ import {
  */
 
 const PUBLIC_PAGES = [
-  '/', '/mushaf', '/surahs', '/index', '/adhkar', '/adhkar/read', '/adhkar/recordings',
+  '/', '/mushaf', '/surahs', '/adhkar', '/adhkar/read', '/adhkar/recordings',
   '/hadith', '/audio', '/audio/alafasy-riwayat', '/prayer', '/islamic-library',
   '/offline', '/offline/manage', '/offline/test', '/notifications',
   '/notifications/hadith',

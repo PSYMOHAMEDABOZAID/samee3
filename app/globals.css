@@ -41,6 +41,13 @@ body {
 }
 
 body {
+  /* Clearance for the fixed BottomNav (70px + 12px offset + safe area)
+     plus, when visible, the PersistentAudioPlayer (it publishes
+     --samee3-player-clearance). Keeps the last content/footer reachable
+     on desktop and mobile instead of hiding under the fixed bars.
+     The mushaf reader overrides body padding (fixed full-screen). */
+  padding-bottom: calc(104px + env(safe-area-inset-bottom) + var(--samee3-player-clearance, 0px));
+  scroll-padding-bottom: calc(104px + env(safe-area-inset-bottom) + var(--samee3-player-clearance, 0px));
   background: var(--bg-main);
   color: var(--text-main);
   direction: rtl;

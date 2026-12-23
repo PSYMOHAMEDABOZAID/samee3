@@ -1431,8 +1431,12 @@ export default function QuranIndexPage() {
       setAyahSearchError('')
 
       try {
+        // البحث بالرسم المبسط: الرسم العثماني لا يجد كلمات مثل «الصلاة».
+        // نرسل الكلمة كما كتبها المستخدم (بدون تشكيل فقط)؛ التطبيع الكامل
+        // (ة→ه مثلًا) يجعل المصدر لا يجد شيئًا، ويُستخدم للتحقق المحلي فقط.
+        const apiTerm = query.trim().replace(/[ًٌٍَُِّْـ]/g, '')
         const response = await fetch(
-          `https://api.alquran.cloud/v1/search/${encodeURIComponent(term)}/all/quran-uthmani`,
+          `https://api.alquran.cloud/v1/search/${encodeURIComponent(apiTerm)}/all/quran-simple-clean`,
           {
             signal: controller.signal,
             cache: 'no-store',

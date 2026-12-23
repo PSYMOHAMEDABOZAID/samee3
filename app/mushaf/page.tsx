@@ -3669,7 +3669,7 @@ export default function MushafPage() {
     try {
       const normalizedTerm = term.replace(/[ًٌٍَُِّْـ]/g, '').trim()
       const response = await fetch(
-        `https://api.alquran.cloud/v1/search/${encodeURIComponent(normalizedTerm)}/all/quran-uthmani`,
+        `https://api.alquran.cloud/v1/search/${encodeURIComponent(normalizedTerm)}/all/quran-simple-clean`,
         { cache: 'no-store', headers: { Accept: 'application/json' } },
       )
       const payload = await response.json().catch(() => null)
@@ -3683,11 +3683,22 @@ export default function MushafPage() {
           text: String(match?.text || '').trim(),
           page: clampPage(Number(match?.page || 1)),
           surah: Number(match?.surah?.number || 0),
-          surahName: String(match?.surah?.name || 'سورة غير معروفة'),
+          // اسم المصدر يأتي بصيغة «سُورَةُ البقرة» فيتكرر مع كلمة «سورة» في العرض
+          surahName: getSurahName(Number(match?.surah?.number || 0)),
           ayah: Number(match?.numberInSurah || 0),
         }))
         .filter((item: SearchResult) => item.text && item.surah > 0 && item.ayah > 0)
         .slice(0, 80)
+
+      // نتائج بحث المصدر لا تحمل رقم صفحة، فكان يظهر «صفحة ١» دائمًا.
+      // نحسب الصفحة الحقيقية من خريطة قراءة الرواية المختارة (نفس ما يستخدمه الفتح).
+      const locations = await loadReadingMap(riwaya)
+      if (locations.length) {
+        for (const item of mapped) {
+          const reference = readingReference(locations, item.surah, item.ayah, 'hafs')
+          if (reference) item.page = clampPage(reference.page)
+        }
+      }
 
       if (!mapped.length) {
         setSearchMessage('لا توجد آيات مطابقة لما كتبته.')
@@ -5288,7 +5299,7 @@ export default function MushafPage() {
       onPointerCancel={cancelPagePointer}
     >
       <MushafDownloadStartup riwaya={riwaya} prefetchPage={prefetchRiwayaPage} reopenCount={mushafDownloadOpenCount} />
-      <div className={`samee3-book-stage ${riwaya === 'sousi' || riwaya === 'bazzi' ? 'samee3-reflow-stage' : ''}`} onClick={dismissChrome}>
+      <div className={`samee3-book-stage ${showChrome ? 'samee3-chrome-open' : ''} ${riwaya === 'sousi' || riwaya === 'bazzi' ? 'samee3-reflow-stage' : ''}`} onClick={dismissChrome}>
         {error ? (
           <div className="absolute inset-0 z-30 flex items-center justify-center px-6">
             <div className="max-w-sm rounded-[26px] border border-[#dfd1b9] bg-[#fffdf7] p-6 text-center shadow-xl">
@@ -5494,14 +5505,14 @@ export default function MushafPage() {
                 </button>
 
                 <div className={`samee3-picker ${openPicker === 'reciter' ? 'is-open' : ''}`}>
-                  <button type="button" className="samee3-picker-trigger" onClick={() => setOpenPicker(openPicker === 'reciter' ? null : 'reciter')} disabled={recitersLoading || !reciters.length}>
+                  <button type="button" className="samee3-picker-trigger" aria-busy={recitersLoading} aria-expanded={openPicker === 'reciter'} onClick={() => setOpenPicker(openPicker === 'reciter' ? null : 'reciter')}>
                     <span>القارئ</span>
                     <strong>{selectedReciter?.label || reciterName || DEFAULT_RECITER_NAME}</strong>
                     <ChevronDown size={16} />
                   </button>
                   {openPicker === 'reciter' ? (
                     <div className="samee3-picker-menu" onClick={(event) => event.stopPropagation()}>
-                      {recitersLoading ? <div className="samee3-picker-empty"><Loader2 size={17} className="animate-spin" /> جاري تحميل القراء...</div> : null}
+                      {recitersLoading || !reciters.length ? <div className="samee3-picker-empty"><Loader2 size={17} className="animate-spin" /> جاري تحميل القراء...</div> : null}
                       {!recitersLoading && reciters.map((item) => (
                         <button key={item.id} type="button" className={selectedReciter?.id === item.id ? 'is-selected' : ''} onClick={() => { setOpenPicker(null); void handleReciterSelect(item.apiId) }}>
                           <span>{item.label}</span>
@@ -5537,9 +5548,9 @@ export default function MushafPage() {
                       return
                     }
                     setOpenPicker(openPicker === 'surah' ? null : 'surah')
-                  }} disabled={!availableSurahs.length}>
+                  }} aria-expanded={openPicker === 'surah'}>
                     <span>السورة</span>
-                    <strong>{availableSurahs.find((item) => item.id === (currentSurahNumber || requestedSurah))?.name || 'اختر السورة'}</strong>
+                    <strong>{availableSurahs.find((item) => item.id === (currentSurahNumber || requestedSurah))?.name || SURAH_LIST.find((item) => item.id === (currentSurahNumber || requestedSurah))?.name || 'اختر السورة'}</strong>
                     <ChevronDown size={16} />
                   </button>
                   {openPicker === 'surah' ? (
@@ -5610,7 +5621,7 @@ export default function MushafPage() {
           aria-hidden="true"
         >
           <span>
-            {arabicNumber(
+            صفحة {arabicNumber(
               isDesktop
                 ? desktopRightPage
                 : pageNumber,
@@ -5859,13 +5870,24 @@ export default function MushafPage() {
         .samee3-surah-frame .ornament { position:relative; z-index:2; color:#a86e2e; font-size:18px; line-height:1; }
         .samee3-surah-frame strong { position:relative; z-index:2; min-width:170px; padding:0 16px; text-align:center; color:#392b1e; font-family:'Aref Ruqaa','Amiri',serif; font-size:20px; font-weight:700; }
         .samee3-page-art svg { user-select:none; }
+        /* When chrome (search bar) is open, push page meta/surah frame/art
+           below it so the search bar never covers the surah title. */
+        .samee3-chrome-open .samee3-page-meta { top:86px; }
+        .samee3-chrome-open .samee3-surah-frame { top:132px; }
+        .samee3-chrome-open .samee3-page-art { inset:176px 9px 74px; }
+        .samee3-chrome-open .samee3-real-riwaya-page .samee3-page-art { inset:140px 9px 52px; }
+        @media (max-width:767px) {
+          .samee3-chrome-open .samee3-page-meta { top:78px; }
+          .samee3-chrome-open .samee3-surah-frame { top:122px; }
+          .samee3-chrome-open .samee3-page-art { inset:164px 3px 72px; }
+          .samee3-chrome-open .samee3-real-riwaya-page .samee3-page-art { inset:128px 5px 44px; }
+        }
         .samee3-page-footer {
           position:absolute;
-          left:14px;
+          right:14px;
           bottom:calc(max(2px,env(safe-area-inset-bottom)) + 8px);
           z-index:88;
           height:26px;
-          transform:none;
           display:flex;
           align-items:center;
           justify-content:center;
@@ -6225,7 +6247,7 @@ export default function MushafPage() {
           .samee3-search-result p { font-size:18px; line-height:1.85; }
           .samee3-text-line { font-size:clamp(18px,4.6vw,25px); }
           .samee3-text-line-svg { font-size:30px; }
-          .samee3-page-footer { left:12px; bottom:calc(max(2px,env(safe-area-inset-bottom)) + 7px); }
+          .samee3-page-footer { right:12px; bottom:calc(max(2px,env(safe-area-inset-bottom)) + 7px); }
           .samee3-ayah-actions-grid { grid-template-columns:repeat(4,minmax(0,1fr)); gap:5px; }
           .samee3-ayah-actions-grid button { min-height:69px; font-size:10px; }
           .samee3-ayah-sheet { max-height:92dvh; padding:13px 12px 20px; border-radius:23px; }

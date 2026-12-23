@@ -41,7 +41,7 @@ import { auth, db } from '@/lib/firebase'
  * SAMEE3 — Authentication
  * Path: app/auth/page.tsx
  *
- * Login saves the supplied name without changing role or status.
+ * The name is asked only when creating an account; login never overwrites it.
  *
  * Registration creates a non-admin profile.
  */
@@ -108,10 +108,10 @@ function firebaseErrorMessage(
       return 'هذا الحساب معطّل. تواصل مع إدارة المنصة.'
 
     case 'auth/operation-not-allowed':
-      return 'تسجيل الدخول بالبريد وكلمة المرور غير مفعل في Firebase.'
+      return 'تسجيل الدخول بالبريد وكلمة المرور غير مفعل حاليًا.'
 
     case 'auth/unauthorized-domain':
-      return 'نطاق الموقع غير مصرح به في إعدادات Firebase Authentication.'
+      return 'نطاق الموقع غير مصرح به لتسجيل الدخول حاليًا.'
 
     default:
       return isLogin
@@ -133,7 +133,7 @@ async function saveNewUserProfile(
 
   // Important when retrying a previous write.
   if (existing.exists()) {
-    await updateDoc(userRef, { name: profile.name, displayName: profile.name, lastLoginAt: serverTimestamp(), updatedAt: serverTimestamp() })
+    await updateDoc(userRef, { lastLoginAt: serverTimestamp(), updatedAt: serverTimestamp() })
     return
   }
 
@@ -214,10 +214,8 @@ export default function AuthPage() {
     }
 
     if (
-      (
-        cleanName.length < 2 ||
-        cleanName.length > 60
-      )
+      !isLogin &&
+      (cleanName.length < 2 || cleanName.length > 60)
     ) {
       setError(
         'الاسم يجب أن يكون بين حرفين و60 حرفًا.',
@@ -250,17 +248,17 @@ export default function AuthPage() {
 
       if (isLogin) {
         const credential = await signInWithEmailAndPassword(auth, cleanEmail, password)
-        const identity: PendingProfile = { uid: credential.user.uid, name: cleanName, email: credential.user.email || cleanEmail }
+        const fallbackName = normalizeName(credential.user.displayName || '') || cleanEmail.split('@')[0]
+        const identity: PendingProfile = { uid: credential.user.uid, name: fallbackName, email: credential.user.email || cleanEmail }
         try {
-          await updateProfile(credential.user, { displayName: cleanName })
           const ref = doc(db, 'users', credential.user.uid)
           const current = await getDoc(ref)
-          if (current.exists()) await updateDoc(ref, { name: cleanName, displayName: cleanName, lastLoginAt: serverTimestamp(), updatedAt: serverTimestamp() })
+          if (current.exists()) await updateDoc(ref, { lastLoginAt: serverTimestamp(), updatedAt: serverTimestamp() })
           else await saveNewUserProfile(identity)
           navigateToProfile()
         } catch {
           setPendingProfile(identity)
-          setError('تم تسجيل الدخول، لكن تعذر حفظ الاسم. أعد حفظ البيانات لإكمال الدخول.')
+          setError('تم تسجيل الدخول، لكن تعذر حفظ بيانات الدخول. أعد حفظ البيانات لإكمال الدخول.')
         }
         return
       }
@@ -321,7 +319,7 @@ export default function AuthPage() {
         setConfirmPassword('')
 
         setError(
-          'تم إنشاء حسابك، لكن تعذر حفظ بياناته في Firestore. اضغط «إعادة حفظ البيانات» بعد التأكد من اتصال الإنترنت وصلاحيات القواعد. لا تنشئ حسابًا جديدًا.',
+          'تم إنشاء حسابك، لكن تعذر حفظ بياناته. اضغط «إعادة حفظ البيانات» بعد التأكد من اتصال الإنترنت. لا تنشئ حسابًا جديدًا.',
         )
       }
     } catch (authError) {
@@ -384,7 +382,7 @@ export default function AuthPage() {
       )
 
       setError(
-        'تعذر حفظ البيانات مجددًا. تحقق من اتصال الإنترنت ومن قواعد Firestore المنشورة؛ حساب تسجيل الدخول موجود بالفعل.',
+        'تعذر حفظ البيانات مجددًا. تحقق من اتصال الإنترنت؛ حساب تسجيل الدخول موجود بالفعل.',
       )
     } finally {
       busyRef.current = false
@@ -471,7 +469,7 @@ export default function AuthPage() {
   const busy = isLoading || isResetting
 
   const fieldClass =
-    'w-full rounded-2xl border border-slate-200 bg-slate-50 py-3.5 pl-4 pr-12 text-sm text-slate-800 outline-none transition focus:border-[#0284c7] focus:bg-white focus:ring-4 focus:ring-[#0284c7]/10 disabled:opacity-60'
+    'w-full rounded-2xl border border-slate-200 bg-slate-50 py-3.5 text-sm text-slate-800 outline-none transition focus:border-[#0284c7] focus:bg-white focus:ring-4 focus:ring-[#0284c7]/10 disabled:opacity-60'
 
   // ===========================================
   // User interface
@@ -568,8 +566,7 @@ export default function AuthPage() {
                 <strong>
                   {pendingProfile.name}
                 </strong>{' '}
-                موجود في Firebase Authentication،
-                لكن ملف البيانات ما زال يحتاج حفظًا.
+                موجود، لكن ملف البيانات ما زال يحتاج حفظًا.
               </p>
 
               <button
@@ -616,8 +613,8 @@ export default function AuthPage() {
               className="relative mt-7 space-y-4"
             >
 
-              {/* Name */}
-              {(
+              {/* Name — only when creating an account */}
+              {!isLogin && (
                 <div>
                   <label
                     htmlFor="samee3-name"
@@ -648,7 +645,7 @@ export default function AuthPage() {
                       maxLength={60}
                       required
                       disabled={busy}
-                      className={fieldClass}
+                      className={`${fieldClass} pl-4 pr-12`}
                     />
                   </div>
                 </div>
@@ -684,7 +681,7 @@ export default function AuthPage() {
                     placeholder="example@email.com"
                     required
                     disabled={busy}
-                    className={`${fieldClass} text-left`}
+                    className={`${fieldClass} pl-4 pr-12 text-left`}
                   />
                 </div>
               </div>
@@ -899,9 +896,9 @@ export default function AuthPage() {
             />
 
             <p>
-              بياناتك مرتبطة بحساب Firebase
-              الخاص بك، ولا تُحفظ كلمة المرور
-              في ملف المستخدم على Firestore.
+              بياناتك مرتبطة بحسابك الخاص،
+              ولا تُحفظ كلمة المرور في ملف
+              المستخدم.
             </p>
           </div>
         </section>

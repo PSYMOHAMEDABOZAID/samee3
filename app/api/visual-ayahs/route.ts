@@ -49,7 +49,7 @@ async function quranAPI<T>(path: string): Promise<T> {
   const response = await fetch(
     'https://api.alquran.cloud/v1/' + path,
     {
-      next: { revalidate: 86400 },
+      cache: 'no-store',
       signal: AbortSignal.timeout(15000),
     },
   )
@@ -165,7 +165,7 @@ export async function GET(request: NextRequest) {
         `https://everyayah.com/data/${selectedReader.folder}/${filename}`
 
       const response = await fetch(url, {
-        next: { revalidate: 604800 },
+        cache: 'no-store',
         signal: AbortSignal.timeout(22000),
       })
 

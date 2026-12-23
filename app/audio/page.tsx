@@ -29,7 +29,6 @@ import {
   BookOpen,
   Check,
   ChevronDown,
-  ChevronRight,
   Clock3,
   Download,
   FileArchive,
@@ -126,7 +125,7 @@ type OfflineRecord = {
   item?: PlayerItem
 }
 
-type TabKey = 'quran' | 'alafasy' | 'ruqyah' | 'khutbah' | 'sunnah' | 'playlists'
+type TabKey = 'quran' | 'alafasy' | 'radios' | 'ruqyah' | 'khutbah' | 'sunnah' | 'playlists'
 
 type AudioTransferOptions = {
   signal?: AbortSignal
@@ -182,6 +181,14 @@ function pad3(value: number) {
 
 function arabicDigits(value: string | number) {
   return String(value).replace(/\d/g, digit => '٠١٢٣٤٥٦٧٨٩'[Number(digit)])
+}
+
+// Arabic count agreement: ١ تسجيل / ٢ تسجيلان / ٣–١٠ تسجيلات / ١١+ تسجيلًا
+function countLabel(n: number, one: string, two: string, few: string, many: string) {
+  if (n === 1) return one
+  if (n === 2) return two
+  if (n >= 3 && n <= 10) return few
+  return many
 }
 
 function formatDuration(seconds: number | undefined) {
@@ -1018,7 +1025,8 @@ function SectionIcon({ type }: { type: TabKey }) {
   if (type === 'quran') return <BookOpen size={20} />
   if (type === 'alafasy') return <Headphones size={20} />
   if (type === 'ruqyah') return <Sparkles size={20} />
-  if (type === 'khutbah') return <Radio size={20} />
+  if (type === 'radios') return <Radio size={20} />
+  if (type === 'khutbah') return <Library size={20} />
   if (type === 'playlists') return <ListMusic size={20} />
   return <Library size={20} />
 }
@@ -2190,6 +2198,7 @@ export default function AudioPage() {
     khutbah: 'الخطب والدروس',
     sunnah: 'كتب السنة الصوتية',
     playlists: 'قوائمي والأكثر استماعًا',
+    radios: 'الإذاعات القرآنية',
   }
 
   const tabDescription: Record<TabKey, string> = {
@@ -2199,6 +2208,7 @@ export default function AudioPage() {
     khutbah: 'الخطب والدروس الصوتية التي يعيدها مصدر المكتبة المتاح.',
     sunnah: 'كتب الحديث والشروح والسلاسل الصوتية المتاحة في المصدر.',
     playlists: 'قوائم تشغيل خاصة بيك وأكثر ما استمعت إليه. محفوظة على جهازك فقط.',
+    radios: 'إذاعات قرآنية ببث مباشر من مصدر المكتبة الصوتية.',
   }
 
   const currentOffline = player
@@ -2213,7 +2223,7 @@ export default function AudioPage() {
       <header className={`sticky top-0 z-40 border-b border-mushaf-border/25 ${liteMode ? 'bg-mushaf-paper' : 'bg-mushaf-paper/90 backdrop-blur-xl'}`}>
         <div className="mx-auto flex max-w-7xl items-center gap-3 px-4 py-4">
           <Link href="/" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white text-mushaf-teal shadow-sm" aria-label="العودة للرئيسية">
-            <ChevronRight size={23} />
+            <ArrowRight size={23} />
           </Link>
 
           <div className="min-w-0 flex-1 text-center">
@@ -2284,10 +2294,10 @@ export default function AudioPage() {
                 <p className="mt-1 text-lg font-black">{arabicDigits(savedItems.length)}</p>
               </div>
 
-              <div className="rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-center">
+              <button type="button" onClick={() => setActiveTab('radios')} className="rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-center transition hover:bg-white/10" aria-label="فتح تبويب الإذاعات">
                 <p className="text-[10px] text-white/50">الإذاعات</p>
                 <p className="mt-1 text-lg font-black">{radios.length ? arabicDigits(radios.length) : '—'}</p>
-              </div>
+              </button>
             </div>
           </div>
         </section>
@@ -2510,12 +2520,14 @@ export default function AudioPage() {
         )}
 
         <section className="mt-6">
-          <div className="grid gap-2 rounded-3xl border border-mushaf-border/35 bg-white p-2 shadow-sm sm:grid-cols-2 lg:grid-cols-5">
+          <div className="grid gap-2 rounded-3xl border border-mushaf-border/35 bg-white p-2 shadow-sm sm:grid-cols-2 lg:grid-cols-7">
             {([
               ['quran', 'القرآن الكريم'],
               ['alafasy', 'روايات العفاسي'],
               ['ruqyah', 'الرُّقية الشرعية'],
               ['khutbah', 'الخطب والدروس'],
+              ['sunnah', 'كتب السنة'],
+              ['radios', 'الإذاعات'],
               ['playlists', 'قوائمي'],
             ] as Array<[TabKey, string]>).map(([tab, label]) => {
               const active = activeTab === tab
@@ -2686,7 +2698,7 @@ export default function AudioPage() {
                 </div>
 
                 {selectedReciter && (
-                  <span className="rounded-xl bg-mushaf-teal/10 px-3 py-2 text-xs font-black text-mushaf-teal">{arabicDigits(reciters.length)} قارئ</span>
+                  <span className="rounded-xl bg-mushaf-teal/10 px-3 py-2 text-xs font-black text-mushaf-teal">{arabicDigits(reciters.length)} {countLabel(reciters.length, 'قارئ', 'قارئان', 'قراء', 'قارئًا')}</span>
                 )}
               </div>
 
@@ -2764,7 +2776,7 @@ export default function AudioPage() {
                 </div>
 
                 {selectedMoshaf && (
-                  <span className="rounded-xl bg-mushaf-teal/10 px-3 py-2 text-xs font-black text-mushaf-teal">{arabicDigits(availableSurahs.length)} سورة</span>
+                  <span className="rounded-xl bg-mushaf-teal/10 px-3 py-2 text-xs font-black text-mushaf-teal">{arabicDigits(availableSurahs.length)} {countLabel(availableSurahs.length, 'سورة', 'سورتان', 'سور', 'سورة')}</span>
                 )}
               </div>
 
@@ -2905,7 +2917,7 @@ export default function AudioPage() {
                             <p className="truncate font-black text-mushaf-dark">{entry.item.title}</p>
                             <p className="mt-0.5 truncate text-[11px] text-gray-400">{entry.item.reciterName}</p>
                           </div>
-                          <span className="shrink-0 rounded-xl bg-mushaf-teal/10 px-3 py-1.5 text-xs font-black text-mushaf-teal">{arabicDigits(entry.count)} {entry.count > 2 ? 'مرات' : 'مرة'}</span>
+                          <span className="shrink-0 rounded-xl bg-mushaf-teal/10 px-3 py-1.5 text-xs font-black text-mushaf-teal">{arabicDigits(entry.count)} {countLabel(entry.count, 'مرة', 'مرتان', 'مرات', 'مرة')}</span>
                         </div>
                       ))}
                     </div>
@@ -2945,7 +2957,7 @@ export default function AudioPage() {
                           <div className="flex items-center gap-2">
                             <div className="min-w-0 flex-1">
                               <p className="truncate font-black text-mushaf-dark">{list.name}</p>
-                              <p className="mt-0.5 text-[11px] text-gray-400">{arabicDigits(list.items.length)} {list.items.length === 1 ? 'مقطع' : 'مقاطع'}</p>
+                              <p className="mt-0.5 text-[11px] text-gray-400">{arabicDigits(list.items.length)} {countLabel(list.items.length, 'مقطع', 'مقطعان', 'مقاطع', 'مقطعًا')}</p>
                             </div>
                             <button
                               type="button"
@@ -2985,6 +2997,39 @@ export default function AudioPage() {
                       ))}
                     </div>
                   )}
+                </div>
+              </section>
+            )}
+
+            {activeTab === 'radios' && (
+              <section className="mt-7">
+                <div className="rounded-[2rem] border border-mushaf-gold/20 bg-white p-5 shadow-sm sm:p-6">
+                  <div className="flex items-center gap-3">
+                    <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-mushaf-paper text-mushaf-gold"><Radio size={24} /></div>
+                    <div>
+                      <h2 className="text-xl font-black text-mushaf-dark">الإذاعات القرآنية</h2>
+                      <p className="mt-1 text-xs leading-6 text-gray-500">{radios.length ? `${arabicDigits(radios.length)} ${countLabel(radios.length, 'إذاعة', 'إذاعتان', 'إذاعات', 'إذاعة')} ببث مباشر — اضغط للاستماع.` : 'جارٍ تحميل الإذاعات أو تعذر الوصول إليها الآن.'}</p>
+                    </div>
+                  </div>
+                  <div className="relative mt-4">
+                    <Search size={18} className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400" />
+                    <input value={search} onChange={(event: ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setSearch(event.target.value)} placeholder="ابحث عن إذاعة..." className="w-full rounded-2xl bg-mushaf-paper py-3 pl-4 pr-11 text-sm font-bold outline-none" aria-label="البحث في الإذاعات" />
+                  </div>
+                </div>
+                <div className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                  {radios.filter(radio => !search.trim() || normalizeArabic(radio.name).includes(normalizeArabic(search))).map(radio => {
+                    const item: PlayerItem = { kind: 'library', title: radio.name, subtitle: 'إذاعة قرآنية — بث مباشر', audioUrl: radio.url, reciterName: radio.name, libraryId: `radio-${radio.id}`, sourceName: 'الإذاعات القرآنية', isStream: true }
+                    const playing = player?.kind === 'library' && player.libraryId === item.libraryId
+                    const queue = radios.map(entry => ({ kind: 'library' as const, title: entry.name, subtitle: 'إذاعة قرآنية — بث مباشر', audioUrl: entry.url, reciterName: entry.name, libraryId: `radio-${entry.id}`, sourceName: 'الإذاعات القرآنية', isStream: true }))
+                    return (
+                      <button key={radio.id} type="button" onClick={() => playing ? void togglePlayer() : void startPlayer(item, queue, radios.findIndex(entry => entry.id === radio.id))}
+                        className={`flex items-center gap-3 rounded-2xl border p-3 text-right shadow-sm transition ${playing ? 'border-mushaf-gold bg-mushaf-paper ring-2 ring-mushaf-gold/10' : 'border-mushaf-border/30 bg-white hover:border-mushaf-teal'}`}>
+                        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-mushaf-teal text-white">{playing && isPlaying ? <Pause size={17} /> : <Play size={17} />}</span>
+                        <span className="min-w-0 flex-1 truncate text-sm font-black text-mushaf-dark">{radio.name}</span>
+                        <Radio size={16} className="shrink-0 text-mushaf-gold" />
+                      </button>
+                    )
+                  })}
                 </div>
               </section>
             )}
@@ -3135,7 +3180,7 @@ export default function AudioPage() {
                             <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-mushaf-paper text-mushaf-gold"><BookOpen size={25} /></div>
                             <div className="min-w-0 flex-1">
                               <h3 className="truncate text-base font-black text-mushaf-dark">{book.name}</h3>
-                              <p className="mt-1 text-[11px] text-gray-400">{book.records ? `${arabicDigits(book.records)} حديث` : 'مجموعة حديثية'}</p>
+                              <p className="mt-1 text-[11px] text-gray-400">{book.records ? `${arabicDigits(book.records)} ${countLabel(book.records, 'حديث', 'حديثان', 'أحاديث', 'حديثًا')}` : 'مجموعة حديثية'}</p>
                             </div>
                           </div>
 
@@ -3154,7 +3199,7 @@ export default function AudioPage() {
                             <p className="text-xs font-black text-mushaf-gold">مصادر إضافية</p>
                             <h3 className="mt-1 font-black text-mushaf-dark">سلاسل وقراءات حديثية مجانية</h3>
                           </div>
-                          <span className="rounded-xl bg-mushaf-teal/10 px-3 py-2 text-xs font-black text-mushaf-teal">{arabicDigits(sunnahExtras.length)} مادة</span>
+                          <span className="rounded-xl bg-mushaf-teal/10 px-3 py-2 text-xs font-black text-mushaf-teal">{arabicDigits(sunnahExtras.length)} {countLabel(sunnahExtras.length, 'مادة', 'مادتان', 'مواد', 'مادة')}</span>
                         </div>
 
                         <div className="grid gap-3 lg:grid-cols-2">

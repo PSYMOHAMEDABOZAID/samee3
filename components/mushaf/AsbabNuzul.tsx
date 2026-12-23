@@ -5,7 +5,15 @@ import { ScrollText } from 'lucide-react'
 
 const cache = new Map<number, Record<string, string[]> | null>()
 
+/** السور التي لها ملف أسباب نزول فعليًا في public/data/asbab — غيرها لا يُطلب أصلًا حتى لا يحدث 404. */
+const AVAILABLE_SURAHS = new Set([
+  2, 3, 4, 5, 6, 7, 8, 9, 13, 16, 17, 18, 19, 21, 22, 24, 25, 28, 29, 31,
+  33, 36, 38, 39, 41, 43, 44, 46, 47, 48, 49, 54, 58, 59, 60, 61, 62, 63,
+  64, 66, 72, 74, 75, 80, 92, 93, 96, 108, 111, 112,
+])
+
 async function loadSurah(surah: number): Promise<Record<string, string[]> | null> {
+  if (!AVAILABLE_SURAHS.has(surah)) return null
   if (cache.has(surah)) return cache.get(surah) || null
   try {
     const res = await fetch(`/data/asbab/${String(surah).padStart(3, '0')}.json`)
