@@ -29,6 +29,12 @@ const PATHS: Array<{ path: string; priority: number; changeFrequency: 'daily' | 
   { path: '/widgets', priority: 0.6, changeFrequency: 'monthly' },
   { path: '/downloads', priority: 0.7, changeFrequency: 'monthly' },
   { path: '/developers/adhkar', priority: 0.6, changeFrequency: 'monthly' },
+  { path: '/short-lessons', priority: 0.9, changeFrequency: 'weekly' },
+  { path: '/short-lessons/seera', priority: 0.8, changeFrequency: 'weekly' },
+  { path: '/short-lessons/sunan-mahjoura', priority: 0.8, changeFrequency: 'weekly' },
+  { path: '/short-lessons/sahaba', priority: 0.8, changeFrequency: 'weekly' },
+  { path: '/short-lessons/qasas-quran', priority: 0.8, changeFrequency: 'weekly' },
+  { path: '/short-lessons/usul-iman', priority: 0.8, changeFrequency: 'weekly' },
   { path: '/privacy', priority: 0.3, changeFrequency: 'monthly' },
   { path: '/delete-account', priority: 0.3, changeFrequency: 'monthly' },
 ]
