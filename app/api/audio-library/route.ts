@@ -218,7 +218,7 @@ async function fetchWithTimeout(
 async function fetchHtml(url: string): Promise<string> {
   const controller = new AbortController(), timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS)
   try {
-    const response = await fetch(url, { signal: controller.signal, next: { revalidate: 3600 }, headers: { Accept: 'text/html', 'User-Agent': 'Mozilla/5.0 (compatible; SAMEE3)' } })
+    const response = await fetch(url, { signal: controller.signal, cache: 'no-store', headers: { Accept: 'text/html', 'User-Agent': 'Mozilla/5.0 (compatible; SAMEE3)' } })
     if (!response.ok) throw new Error(`HTTP ${response.status}`)
     if (Number(response.headers.get('content-length') || 0) > 3_000_000) throw new Error('Catalog too large')
     const html = await response.text()

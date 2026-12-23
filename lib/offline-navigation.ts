@@ -14,7 +14,7 @@ export function offlineRscKey(input: string, origin: string): string {
 
 /** These routes read query parameters in client components, not server data. */
 export const QUERY_INDEPENDENT_ROUTES = new Set([
-  '/', '/mushaf', '/surahs', '/index', '/adhkar', '/adhkar/read', '/adhkar/recordings', '/hadith',
+  '/', '/mushaf', '/surahs', '/adhkar', '/adhkar/read', '/adhkar/recordings', '/hadith',
   '/audio', '/audio/alafasy-riwayat', '/prayer', '/islamic-library',
   '/offline', '/offline/manage', '/offline/test', '/notifications',
 ])

@@ -21,7 +21,7 @@ export async function GET(
   const url = `${ALAFASY_COLLECTED_RELEASE}/${filename}`
   try {
     const response = await fetch(url, {
-      next: { revalidate: 60 * 60 * 24 },
+      cache: 'no-store',
       headers: { Accept: 'application/json' },
       signal: AbortSignal.timeout(20000),
     })

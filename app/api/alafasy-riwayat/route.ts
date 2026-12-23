@@ -55,7 +55,7 @@ const buildUrl = (edition: Edition, surah: number) => new URL(`${pad(surah)}.mp3
 
 async function mp3quranEditions(): Promise<Edition[]> {
   const response = await fetch(MP3_ENDPOINT, {
-    next: { revalidate: 3600 }, signal: AbortSignal.timeout(9000),
+    cache: 'no-store', signal: AbortSignal.timeout(9000),
   })
   if (!response.ok) throw new Error(`MP3Quran: ${response.status}`)
   const data = await response.json() as { reciters?: Mp3Reciter[] }
@@ -80,7 +80,7 @@ async function wayEdition(reading: { slug: string; name: string }): Promise<Edit
   try {
     const pageUrl = `${WAY_HOME}?recitationSlug=${encodeURIComponent(reading.slug)}`
     const response = await fetch(pageUrl, {
-      next: { revalidate: 21600 }, signal: AbortSignal.timeout(9000),
+      cache: 'no-store', signal: AbortSignal.timeout(9000),
     })
     if (!response.ok) return null
     const html = await response.text()

@@ -37,9 +37,11 @@ const b64url = (bytes: Uint8Array | string) => {
   return buf.toString('base64url')
 }
 
-let cachedToken: { value: string; expiresAt: number } | null = null
+const DEFAULT_SCOPE = 'https://www.googleapis.com/auth/datastore https://www.googleapis.com/auth/firebase.messaging'
+const cachedTokens = new Map<string, { value: string; expiresAt: number }>()
 
-export async function googleAccessToken(): Promise<string> {
+export async function googleAccessToken(scope: string = DEFAULT_SCOPE): Promise<string> {
+  const cachedToken = cachedTokens.get(scope)
   if (cachedToken && cachedToken.expiresAt > Date.now() + 60000) return cachedToken.value
   const sa = serviceAccount()
   if (!sa.clientEmail || !sa.privateKey) throw new Error('MISSING_SERVER_CREDENTIALS')
@@ -49,7 +51,7 @@ export async function googleAccessToken(): Promise<string> {
     iss: sa.clientEmail,
     sub: sa.clientEmail,
     aud: 'https://oauth2.googleapis.com/token',
-    scope: 'https://www.googleapis.com/auth/datastore https://www.googleapis.com/auth/firebase.messaging',
+    scope,
     iat: now,
     exp: now + 3600,
   }))
@@ -74,8 +76,8 @@ export async function googleAccessToken(): Promise<string> {
   })
   if (!response.ok) throw new Error(`GOOGLE_AUTH_FAILED_${response.status}`)
   const data = await response.json() as { access_token: string; expires_in: number }
-  cachedToken = { value: data.access_token, expiresAt: Date.now() + (data.expires_in || 3600) * 1000 }
-  return cachedToken.value
+  cachedTokens.set(scope, { value: data.access_token, expiresAt: Date.now() + (data.expires_in || 3600) * 1000 })
+  return data.access_token
 }
 
 // ---- Firestore value codec -------------------------------------------------
@@ -349,4 +351,164 @@ export async function sendFcmWebNotification(
     error.statusCode = 400
   }
   throw error
+}
+
+// ---- Auth (ID-token verification + account admin) over REST/WebCrypto -----
+//
+// Replaces firebase-admin/auth, whose module load crashes on Workers.
+// ID tokens are verified locally against Google's securetoken JWKs
+// (RS256 signature + iss/aud/exp/iat/auth_time/sub, per Firebase's
+// third-party verification rules); revocation/disabled state and account
+// deletion go through the Identity Toolkit admin REST API with a
+// service-account OAuth token (identitytoolkit scope). The service
+// account therefore needs firebaseauth.users.get/delete on the project
+// (the usual firebase-adminsdk account has them).
+
+const IDENTITY_SCOPE = 'https://www.googleapis.com/auth/identitytoolkit'
+
+async function identityFetch(action: string, body: Record<string, unknown>): Promise<any> {
+  const token = await googleAccessToken(IDENTITY_SCOPE)
+  const response = await fetch(
+    `https://identitytoolkit.googleapis.com/v1/projects/${encodeURIComponent(serviceAccount().projectId)}/accounts:${action}`,
+    {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(FETCH_TIMEOUT),
+    },
+  )
+  if (!response.ok) throw new Error(`IDENTITY_${action.toUpperCase()}_FAILED_${response.status}`)
+  return response.json().catch(() => ({}))
+}
+
+type Jwk = { kid?: string; kty?: string; n?: string; e?: string }
+let jwkCache: { keys: Jwk[]; until: number } | null = null
+
+async function secureTokenKeys(forceRefresh = false): Promise<Jwk[]> {
+  if (!forceRefresh && jwkCache && jwkCache.until > Date.now()) return jwkCache.keys
+  const response = await fetch(
+    'https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com',
+    { cache: 'no-store', signal: AbortSignal.timeout(FETCH_TIMEOUT) },
+  )
+  if (!response.ok) throw new Error(`SECURETOKEN_KEYS_FAILED_${response.status}`)
+  const data = await response.json() as { keys?: Jwk[] }
+  const maxAge = Number(/max-age=(\d+)/.exec(response.headers.get('cache-control') || '')?.[1] || 3600)
+  jwkCache = { keys: data.keys || [], until: Date.now() + Math.max(60, maxAge) * 1000 }
+  return jwkCache.keys
+}
+
+function decodeJwtPart(part: string): Record<string, any> {
+  return JSON.parse(Buffer.from(part, 'base64url').toString('utf8'))
+}
+
+export type RestIdToken = { uid: string; auth_time: number; iat: number; exp: number; [claim: string]: unknown }
+
+export async function verifyRestIdToken(idToken: string, checkRevoked = false): Promise<RestIdToken> {
+  const parts = idToken.split('.')
+  if (parts.length !== 3) throw new Error('UNAUTHORIZED')
+  const header = decodeJwtPart(parts[0]), payload = decodeJwtPart(parts[1])
+  const projectId = serviceAccount().projectId
+  const now = Math.floor(Date.now() / 1000)
+  if (header.alg !== 'RS256' || typeof header.kid !== 'string'
+    || payload.iss !== `https://securetoken.google.com/${projectId}`
+    || payload.aud !== projectId
+    || typeof payload.sub !== 'string' || !payload.sub || payload.sub.length > 128
+    || payload.sub.includes('/') || payload.sub === '.' || payload.sub === '..'
+    || !(Number(payload.exp) > now)
+    || !(Number(payload.iat) <= now)
+    || !(Number(payload.auth_time) <= now)) {
+    throw new Error('UNAUTHORIZED')
+  }
+  let jwk = (await secureTokenKeys()).find(key => key.kid === header.kid)
+  if (!jwk) jwk = (await secureTokenKeys(true)).find(key => key.kid === header.kid)
+  if (!jwk || jwk.kty !== 'RSA' || !jwk.n || !jwk.e) throw new Error('UNAUTHORIZED')
+  const key = await crypto.subtle.importKey(
+    'jwk', jwk as JsonWebKey, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['verify'],
+  )
+  const valid = await crypto.subtle.verify(
+    'RSASSA-PKCS1-v1_5', key,
+    Buffer.from(parts[2], 'base64url'),
+    Buffer.from(`${parts[0]}.${parts[1]}`, 'utf8'),
+  )
+  if (!valid) throw new Error('UNAUTHORIZED')
+  const token = { ...payload, uid: payload.sub as string } as RestIdToken
+  if (checkRevoked) {
+    const data = await identityFetch('lookup', { localId: [token.uid] })
+    const user = Array.isArray(data?.users) ? data.users[0] : undefined
+    if (!user || user.disabled) throw new Error('UNAUTHORIZED')
+    // validSince = tokensValidAfterTime (seconds); tokens issued before it
+    // were revoked, matching firebase-admin verifyIdToken(token, true).
+    if (Number(user.validSince || 0) > Number(payload.iat)) throw new Error('UNAUTHORIZED')
+  }
+  return token
+}
+
+/** REST equivalent of the old firebase-admin requireServerAdmin. */
+export async function requireRestAdmin(request: Request): Promise<string> {
+  const authorization = request.headers.get('authorization') || ''
+  if (!authorization.startsWith('Bearer ')) throw new Error('UNAUTHORIZED')
+  const token = await verifyRestIdToken(authorization.slice(7), true)
+  const profile = await restDb().doc(`users/${token.uid}`).get()
+  if (profile.data()?.role !== 'admin' || profile.data()?.status === 'disabled') throw new Error('UNAUTHORIZED')
+  return token.uid
+}
+
+/** REST equivalent of firebase-admin deleteUser(uid). */
+export async function deleteRestAuthUser(uid: string): Promise<void> {
+  const data = await identityFetch('batchDelete', { localIds: [uid], force: true })
+  if (Array.isArray(data?.errors) && data.errors.length) throw new Error('IDENTITY_DELETE_FAILED')
+}
+
+// ---- Count aggregation + recursive delete over REST ------------------------
+
+/** REST equivalent of collection(name).count().get().data().count. */
+export async function countRestCollection(collectionId: string): Promise<number> {
+  const dbPath = `projects/${serviceAccount().projectId}/databases/(default)`
+  const response = await fsFetch(`${dbPath}/documents:runAggregationQuery`, {
+    method: 'POST',
+    body: JSON.stringify({
+      structuredAggregationQuery: {
+        structuredQuery: { from: [{ collectionId }] },
+        aggregations: [{ alias: 'count', count: {} }],
+      },
+    }),
+  })
+  if (!response.ok) throw new Error(`FIRESTORE_COUNT_FAILED_${response.status}`)
+  const rows = await response.json() as Array<{ result?: { aggregateFields?: { count?: { integerValue?: string } } } }>
+  return Number(rows?.[0]?.result?.aggregateFields?.count?.integerValue || 0)
+}
+
+/**
+ * REST equivalent of Firestore recursiveDelete(doc(path)): deletes every
+ * subcollection document (including missing parents that only hold
+ * subcollections), then the document itself.
+ */
+export async function recursiveDeleteRest(path: string, depth = 0): Promise<void> {
+  if (depth > 32) throw new Error('FIRESTORE_DELETE_TOO_DEEP')
+  let pageToken: string | undefined
+  do {
+    const response = await fsFetch(`${docName(path)}:listCollectionIds`, {
+      method: 'POST',
+      body: JSON.stringify({ pageSize: 100, ...(pageToken ? { pageToken } : {}) }),
+    })
+    if (!response.ok) throw new Error(`FIRESTORE_LIST_COLLECTIONS_FAILED_${response.status}`)
+    const data = await response.json() as { collectionIds?: string[]; nextPageToken?: string }
+    for (const collectionId of data.collectionIds || []) {
+      let childToken: string | undefined
+      do {
+        const query = new URLSearchParams({ pageSize: '300', showMissing: 'true' })
+        if (childToken) query.set('pageToken', childToken)
+        const list = await fsFetch(`${docName(path)}/${encodeURIComponent(collectionId)}?${query}`)
+        if (!list.ok) throw new Error(`FIRESTORE_LIST_DOCS_FAILED_${list.status}`)
+        const page = await list.json() as { documents?: Array<{ name: string }>; nextPageToken?: string }
+        const childPaths = (page.documents || []).map(doc => doc.name.split('/documents/')[1]).filter(Boolean)
+        for (let i = 0; i < childPaths.length; i += 20) {
+          await Promise.all(childPaths.slice(i, i + 20).map(child => recursiveDeleteRest(child, depth + 1)))
+        }
+        childToken = page.nextPageToken
+      } while (childToken)
+    }
+    pageToken = data.nextPageToken
+  } while (pageToken)
+  await new RestDocRef(path).delete()
 }

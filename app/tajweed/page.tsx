@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import { ArrowRight, ChevronLeft, ChevronRight } from 'lucide-react'
 import { SURAH_NAMES_AR } from '@/lib/quran/Samee3DataAdapter'
 import { SURAH_START_PAGES } from '@/lib/quran/surah-pages'
+import { HAFS_JUZ_RANGES } from '@/lib/quran/juz-boundaries'
 import { TAJWEED_LEGEND, loadTajweedPage, renderRuleWord, type TajweedPage } from '@/lib/quran/tajweed'
 
 const ar = (n: number) => String(n).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[Number(d)])
@@ -57,13 +58,15 @@ function Inner() {
     let alive = true
     setFailed(false)
     void loadTajweedPage(page).then((d) => { if (!alive) return; if (d) setData(d); else setFailed(true) })
-    void loadTajweedPage(page + 1); void loadTajweedPage(page - 1)
+    if (page < 604) void loadTajweedPage(page + 1)
+    if (page > 1) void loadTajweedPage(page - 1)
     return () => { alive = false }
   }, [page])
 
   const rows = data && data.p === page ? buildRows(data) : null
   const surah = surahOfPage(page)
-  const juz = Math.min(30, Math.floor((page - 2) / 20) + 1)
+  // حدود الأجزاء الحقيقية في مصحف المدينة (٦٠٤ صفحات)، لا تقريب حسابي
+  const juz = HAFS_JUZ_RANGES.reduce((current, range) => (range.page <= page ? range.number : current), 1)
 
   return (
     <main dir="rtl" className="mx-auto max-w-md px-3 pb-24 pt-4"

@@ -558,6 +558,20 @@ export default function PersistentAudioPlayer() {
   const isCompact = collapsed || (isMushafPage && !mushafExpanded)
   const canShow = active
 
+  // Publish how much extra bottom clearance page content needs so the
+  // fixed player never covers the end of a page (globals.css adds this
+  // on top of the BottomNav clearance). Compact button sits above the
+  // nav; the expanded card is taller. Mushaf is full-screen: no padding.
+  useEffect(() => {
+    const clearance = !canShow || dismissed || isMushafPage
+      ? '0px'
+      : isCompact ? '64px' : '164px'
+    document.documentElement.style.setProperty('--samee3-player-clearance', clearance)
+    return () => {
+      document.documentElement.style.removeProperty('--samee3-player-clearance')
+    }
+  }, [canShow, dismissed, isCompact, isMushafPage])
+
   const miniContext: MiniContext = isMushafPage ? 'mushaf' : 'other'
 
   useEffect(() => {

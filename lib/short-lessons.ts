@@ -19,6 +19,8 @@ export interface ShortLesson {
   /** Credit line shown on the lesson page (original series / book / sources). */
   credit: string
   originalUrl?: string
+  /** YouTube playlist of this summarized series itself (rendered as a link, never raw in description text). */
+  summaryUrl?: string
   /** Downloadable scientific material (e.g. MediaFire PDF). */
   materialUrl?: string
   materialLabel?: string
@@ -58,7 +60,7 @@ const sunanTitles = [
   'إفشاء السلام بين المسلمين',
   'إهداء الطعام إلى الجار',
   'الاستئذان ثلاثًا',
-  'إفشاء السلام',
+  'إفشاء السلام وفضله',
   'الاجتماع على الطعام',
   'الاعتكاف',
   'إصلاح ذات البين',
@@ -305,10 +307,11 @@ export const SHORT_LESSONS: ShortLesson[] = [
     titleEn: 'Explanation of the Foundations of Faith (Summarized)',
     subtitle: 'ملخص شرح كتاب أصول الإيمان للشيخ علاء حامد',
     description:
-      'أربع عشرة حلقة مختصرة تلخّص شرح الشيخ علاء حامد لكتاب «أصول الإيمان في ضوء الكتاب والسنة» بأمانة واختصار، من توحيد الربوبية والألوهية إلى الإيمان بالملائكة والكتب والرسل واليوم الآخر والقدر. الملخص لا يغني عن مشاهدة الشرح الأصلي كاملًا. قائمة الملخص على يوتيوب: https://youtube.com/playlist?list=PLbEktqqan8Ss',
+      'أربع عشرة حلقة مختصرة تلخّص شرح الشيخ علاء حامد لكتاب «أصول الإيمان في ضوء الكتاب والسنة» بأمانة واختصار، من توحيد الربوبية والألوهية إلى الإيمان بالملائكة والكتب والرسل واليوم الآخر والقدر. الملخص لا يغني عن مشاهدة الشرح الأصلي كاملًا.',
     credit:
       'الكتاب المشروح: «أصول الإيمان في ضوء الكتاب والسنة»، إعداد نخبة من العلماء، تقديم الشيخ صالح بن عبد العزيز آل الشيخ، إصدار مجمع الملك فهد لطباعة المصحف الشريف. الشرح الأصلي للشيخ علاء حامد. المصادر والمراجع كما وردت في الدروس الأصلية، ومتى ورد قرآن في الحلقات فتلاوته بصوت الشيخ محمد صديق المنشاوي رحمه الله. إعداد: الأخصائي النفسي محمد أبو زيد.',
     originalUrl: 'https://youtube.com/playlist?list=PL1i_D1Vw3d5OOCuGDrC-t3cBIrSmYRAsg',
+    summaryUrl: 'https://youtube.com/playlist?list=PLbEktqqan8Ss',
     materialUrl:
       'https://www.mediafire.com/file/a0y3e1pnc0a0jqq/usul-iman-scientific-material-ar%25282%2529.pdf/file',
     materialLabel: 'تحميل المادة العلمية (130 صفحة PDF)',

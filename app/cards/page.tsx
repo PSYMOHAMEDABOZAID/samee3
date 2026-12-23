@@ -92,7 +92,7 @@ export default function CardsPage() {
         <h1 className="mt-5 text-2xl font-black text-mushaf-dark">بطاقات الحفظ والملخصات</h1>
         <p className="mt-1 text-sm text-gray-500">احفظ المتون بطاقة بطاقة، وراجع ملخصات كتب المكتبة. تقدّمك محفوظ على جهازك فقط.</p>
 
-        <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
+        <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-5">
           {COLLECTIONS.map((c) => (
             <button key={c.id} type="button" onClick={() => setTab(c.id)} className={`rounded-2xl px-3 py-2.5 text-xs font-black transition ${tab === c.id ? 'bg-mushaf-teal text-white shadow-md' : 'bg-white text-mushaf-dark'}`}>{c.name}</button>
           ))}

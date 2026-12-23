@@ -1,7 +1,19 @@
 name = "samee3-reminder-clock"
 main = "src/index.js"
 compatibility_date = "2026-11-04"
+
 [vars]
 SAMEE3_ORIGIN = "https://samee3.pmz-app.workers.dev"
+
+# Service binding to the main samee3 Worker (same account): the cron call
+# stays inside Cloudflare instead of going over the public workers.dev URL.
+# src/index.js falls back to fetch(SAMEE3_ORIGIN) if this is removed.
+[[services]]
+binding = "SAMEE3"
+service = "samee3"
+
+[observability]
+enabled = true
+
 [triggers]
 crons = ["* * * * *"]

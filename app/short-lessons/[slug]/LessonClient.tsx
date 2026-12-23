@@ -334,6 +334,16 @@ export default function LessonClient({ lesson }: { lesson: ShortLesson }) {
             <Download size={18} /> {lesson.materialLabel || 'تحميل المادة العلمية'}
           </a>
         )}
+        {lesson.summaryUrl && (
+          <a
+            href={lesson.summaryUrl}
+            target="_blank"
+            rel="noreferrer"
+            className="mt-3 flex items-center gap-1 text-sm font-bold text-[#175e4c]"
+          >
+            <ExternalLink size={16} /> قائمة الملخص على يوتيوب
+          </a>
+        )}
         {lesson.originalUrl && (
           <a
             href={lesson.originalUrl}

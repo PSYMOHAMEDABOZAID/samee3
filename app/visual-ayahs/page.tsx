@@ -3523,7 +3523,7 @@ export default function VisualAyahsPage() {
                   من الآية {digits(from)}
                   {' '}إلى الآية {digits(to)}
                   {' · '}
-                  {digits(to - from + 1)} آية
+                  {digits(to - from + 1)} {to - from + 1 === 2 ? 'آيتان' : to - from + 1 >= 3 && to - from + 1 <= 10 ? 'آيات' : 'آية'}
                 </p>
 
                 {versesLoading && (

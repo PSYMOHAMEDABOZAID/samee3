@@ -43,7 +43,7 @@ async function fetchRelease(tag: string): Promise<Release | null> {
   try {
     const response = await fetch(`https://api.github.com/repos/${repository}/releases/tags/${encodeURIComponent(tag)}`, {
       headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'Samee3-Compatibility-Download' },
-      next: { revalidate: 300 },
+      cache: 'no-store',
       signal: controller.signal,
     })
     if (!response.ok) return null
@@ -57,7 +57,10 @@ async function fetchRelease(tag: string): Promise<Release | null> {
 
 export async function GET(request: NextRequest) {
   const kind = request.nextUrl.searchParams.get('kind') || ''
-  if (kind === 'android') {
+  // 'android-lite' links from older builds/pages pointed at an APK that was
+  // never published (Samee3-Lite-1.1.1.apk) and returned 400 here; serve the
+  // one published Android APK instead of failing.
+  if (kind === 'android' || kind === 'android-lite' || kind === 'android-legacy' || kind === 'lite') {
     if (!androidRelease.available || !/^\/android\/[A-Za-z0-9._-]+\.apk$/.test(androidRelease.apkPath)) {
       return errorHtml('ملف أندرويد لم يُنشر بعد.', '/legacy/index.html')
     }

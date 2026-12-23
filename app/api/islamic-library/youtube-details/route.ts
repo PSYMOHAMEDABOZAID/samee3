@@ -9,7 +9,7 @@ export async function GET(request: NextRequest) {
   endpoint.searchParams.set('format', 'json')
   try {
     const response = await fetch(endpoint, {
-      next: { revalidate: 86400 },
+      cache: 'no-store',
       signal: AbortSignal.any([request.signal, AbortSignal.timeout(8000)]),
     })
     if (!response.ok) return NextResponse.json({ id, title: '', author: '', available: false })
