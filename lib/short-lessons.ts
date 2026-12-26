@@ -240,7 +240,7 @@ const aghsanTitles = [
 
 const cartoonAqidaTitles = [
   'مين بيحقق الأمنيات؟ النجمة والمصباح',
-  'آلهة كتير بتتخانق',
+  'آلهة كتير بتتخانق؟',
   'إلهة الطبيعة وقلبها المسروق',
   'الشمعة السحرية والمواهب',
   'الساحر الشرير والساحر الطيب',
@@ -611,6 +611,7 @@ export const SHORT_LESSONS: ShortLesson[] = [
       title,
       youtubeId: [
         'OxUJrLhZ7z4',
+        'upvqu_1V1oo',
       ][i] ?? '',
     })),
   },
