@@ -610,7 +610,7 @@ export const SHORT_LESSONS: ShortLesson[] = [
       n: i + 1,
       title,
       youtubeId: [
-        '6UmnrTnWvPE',
+        'OxUJrLhZ7z4',
       ][i] ?? '',
     })),
   },
