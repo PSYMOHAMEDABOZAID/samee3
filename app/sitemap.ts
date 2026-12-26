@@ -37,6 +37,7 @@ const PATHS: Array<{ path: string; priority: number; changeFrequency: 'daily' | 
   { path: '/short-lessons/usul-iman', priority: 0.8, changeFrequency: 'weekly' },
   { path: '/short-lessons/bidaya-motafaqqeh', priority: 0.8, changeFrequency: 'weekly' },
   { path: '/short-lessons/aghsan-nadiya', priority: 0.8, changeFrequency: 'weekly' },
+  { path: '/short-lessons/cartoon-aqida-adults', priority: 0.8, changeFrequency: 'weekly' },
   { path: '/privacy', priority: 0.3, changeFrequency: 'monthly' },
   { path: '/delete-account', priority: 0.3, changeFrequency: 'monthly' },
 ]
