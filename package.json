@@ -20,7 +20,7 @@
     "test:proxy": "node --test scripts/hadith-proxy.test.cjs",
     "test:library": "node scripts/test-library.cjs && node --test scripts/library-loading.test.cjs",
     "typecheck": "tsc --noEmit",
-    "test:core": "node --test scripts/core.test.cjs",
+    "test:core": "node --test scripts/core.test.cjs scripts/mushaf-riwaya.test.cjs",
     "test": "npm run test:core && npm run test:library && npm run test:proxy && npm run test:android-web && npm run test:downloads && npm run test:release && npm run test:playback && npm run test:adhkar-api && npm run test:adhkar-experience && npm run test:web-push && npm run test:adhkar-media",
     "test:rules": "npx --yes firebase-tools@14.22.0 emulators:exec --only firestore --project demo-samee3 'node --test --test-concurrency=1 scripts/firestore.test.cjs scripts/support-messages.test.cjs'",
     "test:android-web": "node --test scripts/android-notifications.test.cjs",

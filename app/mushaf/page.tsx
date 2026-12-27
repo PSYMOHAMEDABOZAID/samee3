@@ -61,6 +61,14 @@ import { resolveOfflineAudio } from '@/lib/samee3-audio-offline'
 import { ayahForElement, matchesBookmark } from '@/lib/quran/ayah-identity'
 import { juzForAyah, parseReadingMap, readingReference, type VerseLocation } from '@/lib/quran/reading-map'
 import { HAFS_JUZ_RANGES } from '@/lib/quran/juz-boundaries'
+import {
+  ensureSavedMushafRiwaya,
+  isMushafRiwaya,
+  readSavedMushafRiwaya,
+  resolveMushafRiwaya,
+  saveMushafRiwaya,
+  type MushafRiwaya,
+} from '@/lib/quran/mushaf-riwaya'
 import { pageDataUrl, pageSvgUrl, pageImageUrl, readingMapUrl, rememberPage, fetchMushafJson, matchPageCache, matchReadingMapCache } from '@/lib/quran/mushaf-cache'
 
 // المصحف المجمع لمشاري العفاسي هو الافتراضي للمصحف (حفص).
@@ -69,14 +77,7 @@ const DEFAULT_RECITER_NAME = ALAFASY_COLLECTED_NAME
 // الافتراضي القديم (عفاسي MP3Quran) يُرحَّل للمجمع عند الاستعادة.
 const LEGACY_DEFAULT_RECITER_API_ID = 123
 
-type Riwaya =
-  | 'hafs'
-  | 'warsh'
-  | 'qalun'
-  | 'douri'
-  | 'shubah'
-  | 'sousi'
-  | 'bazzi'
+type Riwaya = MushafRiwaya
 
 type Ayah = {
   number: number
@@ -863,15 +864,7 @@ type JuzEntry = {
 const JUZ_LIST: JuzEntry[] = HAFS_JUZ_RANGES
 
 function isRiwaya(value: string | null): value is Riwaya {
-  return (
-    value === 'hafs' ||
-    value === 'warsh' ||
-    value === 'qalun' ||
-    value === 'douri' ||
-    value === 'shubah' ||
-    value === 'sousi' ||
-    value === 'bazzi'
-  )
+  return isMushafRiwaya(value)
 }
 
 function normalizeArabic(value: string) {
@@ -1732,6 +1725,22 @@ export default function MushafPage() {
   const initialRouteRef = useRef(searchParams.toString())
   const [routeReady, setRouteReady] = useState(false)
   useEffect(() => { setRouteReady(true) }, [])
+  // حفص عن عاصم هي رواية المصحف الافتراضية المحفوظة تلقائيًا: أول فتح
+  // بلا اختيار صريح سابق يحفظ «hafs» في التخزين المحلي، وكل فتح تالٍ
+  // بلا رواية صريحة في الرابط يفتح على المحفوظة (حفص أو اختيار المستخدم
+  // الصريح من قائمة الروايات). رابط برواية محددة يُعرض كما هو دون أن
+  // يمحو الاختيار المحفوظ.
+  const mushafRiwayaEnsuredRef = useRef(false)
+  useEffect(() => {
+    if (mushafRiwayaEnsuredRef.current) return
+    mushafRiwayaEnsuredRef.current = true
+    const savedRiwaya = ensureSavedMushafRiwaya(localStorage)
+    if (isRiwaya(riwayaFromUrl) || savedRiwaya === riwaya) return
+    const params = new URLSearchParams(window.location.search)
+    params.set('riwaya', savedRiwaya)
+    window.history.replaceState(null, '', `/mushaf?${params.toString()}`)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
   const [isDesktop, setIsDesktop] = useState(false)
   const [showChrome, setShowChrome] = useState(false)
   const [searchInput, setSearchInput] = useState('')
@@ -3483,6 +3492,8 @@ export default function MushafPage() {
   }, [loadReadingMap, triggerToast])
 
   const handleRiwayaSelect = async (value: Riwaya) => {
+    // اختيار صريح من المستخدم: يُحفظ ويُحترم في كل فتح تالٍ للمصحف.
+    saveMushafRiwaya(localStorage, value)
     if (value === riwaya) return
     const selection = ++routeSelectionRef.current
     const audio = audioRef.current as Samee3AudioElement | null
@@ -4684,10 +4695,19 @@ export default function MushafPage() {
 
     const params = new URLSearchParams(searchParams.toString())
     params.set('page', String(savedReading.page))
-    params.set('riwaya', savedReading.riwaya)
-    if (savedReading.reciterId) params.set('reciterId', String(savedReading.reciterId))
-    if (savedReading.reciterName) params.set('reciterName', savedReading.reciterName)
-    if (savedReading.moshafId) params.set('moshafId', String(savedReading.moshafId))
+    // رواية المصحف من الاختيار المحفوظ صراحة أو حفص الافتراضية، لا من
+    // لقطة قراءة قديمة؛ وإلا بدّل التطبيق الرواية من نفسه عند كل فتح.
+    const restoredRiwaya = resolveMushafRiwaya(null, readSavedMushafRiwaya(localStorage))
+    params.set('riwaya', restoredRiwaya)
+    if (restoredRiwaya === savedReading.riwaya) {
+      if (savedReading.reciterId) params.set('reciterId', String(savedReading.reciterId))
+      if (savedReading.reciterName) params.set('reciterName', savedReading.reciterName)
+      if (savedReading.moshafId) params.set('moshafId', String(savedReading.moshafId))
+    } else {
+      params.delete('reciterId')
+      params.delete('reciterName')
+      params.delete('moshafId')
+    }
     if (savedReading.surah) params.set('surah', String(savedReading.surah))
     if (savedReading.ayah && savedReading.surah) params.set('ayah', `${savedReading.surah}:${savedReading.ayah}`)
     else params.delete('ayah')
@@ -4719,7 +4739,10 @@ export default function MushafPage() {
       setIsPlaying(!audio.paused)
       if (!initialRouteRef.current) {
         const saved = readPersistentAudioState()
-        if (saved) window.history.replaceState(null, '', routeFor(saved))
+        // لا تفرض تلاوة قديمة روايتها على المصحف؛ المحفوظة/حفص هي الحاكمة.
+        if (saved && saved.riwaya === resolveMushafRiwaya(null, readSavedMushafRiwaya(localStorage))) {
+          window.history.replaceState(null, '', routeFor(saved))
+        }
       }
       return
     }
@@ -4737,6 +4760,10 @@ export default function MushafPage() {
     const reading = readPersistentReadingState()
     if (!initialRouteRef.current && reading && reading.updatedAt > saved.updatedAt &&
       (reading.page !== saved.page || reading.riwaya !== saved.riwaya)) return
+    // فتح بلا رواية صريحة في الرابط: رواية المصحف المحفوظة (حفص افتراضيًا)
+    // هي الحاكمة، فلا تُستعاد تلاوة برواية أخرى فوقها من نفسها.
+    if (!initialRouteRef.current &&
+      saved.riwaya !== resolveMushafRiwaya(null, readSavedMushafRiwaya(localStorage))) return
     if (!initialRouteRef.current) window.history.replaceState(null, '', routeFor(saved))
     const serial = Number(audio.__samee3Serial || 0)
     const isCurrent = () => serial === Number(audio.__samee3Serial || 0)
