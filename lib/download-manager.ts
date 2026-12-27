@@ -3,6 +3,7 @@
 import { announceMushafDownloadsChanged, inspectMushafDownloads, TOTAL_MUSHAF_PAGES } from './quran/mushaf-downloads'
 import { prefetchMushafPage } from './quran/mushaf-prefetch'
 import type { RiwayaId } from './quran/Samee3DataAdapter'
+import { planAutoHafsDownload } from './quran/mushaf-riwaya'
 
 /**
  * Global download manager.
@@ -254,16 +255,43 @@ export function initDownloadManager(): void {
     const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null') as {
       kind?: string; targets?: RiwayaId[]; paused?: boolean; done?: number; total?: number
     } | null
-    if (saved?.kind === 'mushaf-pages' && Array.isArray(saved.targets) && saved.targets.length) {
+    const savedTargets = saved?.kind === 'mushaf-pages' && Array.isArray(saved.targets) && saved.targets.length
+      ? saved.targets
+      : null
+    if (savedTargets) {
+      // حفص عن عاصم تُدمج دائمًا في أي مهمة محفوظة حتى تتحمل تلقائيًا
+      // للعمل دون إنترنت، دون حذف أي رواية اختارها المستخدم. الإيقاف
+      // الصريح يبقى محترمًا: لا تشغيل فوقه، والاستكمال يشمل حفص.
+      const targets = [...new Set<RiwayaId>([...savedTargets, 'hafs'])]
       emit({
-        status: saved.paused ? 'paused' : 'waiting',
+        status: saved?.paused ? 'paused' : 'waiting',
         title: 'تحميل صفحات المصحف',
-        targets: saved.targets,
-        done: saved.done || 0,
-        total: saved.total || saved.targets.length * TOTAL_MUSHAF_PAGES,
-        message: saved.paused ? 'التحميل موقوف بطلبك.' : 'استكمال التحميل تلقائيًا…',
+        targets,
+        done: saved?.done || 0,
+        total: targets.length * TOTAL_MUSHAF_PAGES,
+        message: saved?.paused ? 'التحميل موقوف بطلبك.' : 'استكمال التحميل تلقائيًا…',
       })
-      if (!saved.paused) void runJob(saved.targets)
+      persist()
+      if (!saved?.paused) void runJob(targets)
+      return
     }
   } catch { /* a corrupt descriptor must not block the app */ }
+
+  // أول فتح دون أي مهمة محفوظة: صفحات حفص عن عاصم تتحمل تلقائيًا في
+  // الخلفية حتى يعمل المصحف دون إنترنت ولو لم يحمّل المستخدم أي صفحة
+  // بنفسه. إن كانت كاملة أصلًا لا يبدأ شيء ولا تظهر بطاقة تحميل، وإن
+  // كان الجهاز غير متصل تنتظر المهمة وتستكمل وحدها عند عودة النت.
+  void inspectMushafDownloads().then((summary) => {
+    if (running || pauseRequested || state.status !== 'idle') return
+    const targets = planAutoHafsDownload({
+      savedTargets: null,
+      paused: false,
+      storageSupported: summary.supported,
+      hafsSavedPages: summary.completed.hafs.size,
+      totalPages: TOTAL_MUSHAF_PAGES,
+    })
+    if (targets?.length) {
+      startMushafDownload(targets as RiwayaId[], 'تحميل مصحف حفص عن عاصم تلقائيًا')
+    }
+  }).catch(() => undefined)
 }

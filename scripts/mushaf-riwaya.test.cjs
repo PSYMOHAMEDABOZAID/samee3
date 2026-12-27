@@ -8,6 +8,7 @@ const {
   readSavedMushafRiwaya,
   resolveMushafRiwaya,
   saveMushafRiwaya,
+  planAutoHafsDownload,
 } = load('lib/quran/mushaf-riwaya.ts')
 
 function fakeStorage(initial = {}) {
@@ -63,4 +64,39 @@ test('blocked storage never breaks opening the mushaf', () => {
   }
   assert.equal(ensureSavedMushafRiwaya(storage), 'hafs')
   assert.equal(resolveMushafRiwaya(null, readSavedMushafRiwaya(storage)), 'hafs')
+})
+
+
+test('first connected open auto-downloads Hafs pages even if user downloaded nothing', () => {
+  assert.deepEqual(planAutoHafsDownload({
+    savedTargets: null, paused: false, storageSupported: true, hafsSavedPages: 0,
+  }), ['hafs'])
+  // ناقص جزئيًا: يستكمل الناقص فقط عبر مدير التحميل.
+  assert.deepEqual(planAutoHafsDownload({
+    savedTargets: null, paused: false, storageSupported: true, hafsSavedPages: 200,
+  }), ['hafs'])
+})
+
+test('complete Hafs does not restart or show a download card on reopen', () => {
+  assert.equal(planAutoHafsDownload({
+    savedTargets: null, paused: false, storageSupported: true, hafsSavedPages: 604,
+  }), null)
+})
+
+test('explicit pause is respected and unsupported storage never auto-starts', () => {
+  assert.equal(planAutoHafsDownload({
+    savedTargets: ['hafs'], paused: true, storageSupported: true, hafsSavedPages: 10,
+  }), null)
+  assert.equal(planAutoHafsDownload({
+    savedTargets: null, paused: false, storageSupported: false, hafsSavedPages: 0,
+  }), null)
+})
+
+test('saved job for another riwaya merges Hafs without dropping any riwaya', () => {
+  assert.deepEqual(planAutoHafsDownload({
+    savedTargets: ['warsh'], paused: false, storageSupported: true, hafsSavedPages: 604,
+  }), ['warsh', 'hafs'])
+  assert.deepEqual(planAutoHafsDownload({
+    savedTargets: ['hafs', 'qalun', 'bogus'], paused: false, storageSupported: true, hafsSavedPages: 0,
+  }), ['hafs', 'qalun'])
 })
