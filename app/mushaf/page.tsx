@@ -69,7 +69,7 @@ import {
   saveMushafRiwaya,
   type MushafRiwaya,
 } from '@/lib/quran/mushaf-riwaya'
-import { pageDataUrl, pageSvgUrl, pageImageUrl, readingMapUrl, rememberPage, fetchMushafJson, matchPageCache, matchReadingMapCache, readCachedJson, storeJsonCompressed } from '@/lib/quran/mushaf-cache'
+import { pageDataUrl, pageSvgUrl, pageImageUrl, readingMapUrl, rememberPage, fetchMushafJson, matchPageCache, matchReadingMapCache } from '@/lib/quran/mushaf-cache'
 
 // المصحف المجمع لمشاري العفاسي هو الافتراضي للمصحف (حفص).
 const DEFAULT_RECITER_API_ID = ALAFASY_COLLECTED_RECITER_ID
@@ -1633,7 +1633,6 @@ function MushafDownloadStartup({
               ) : null}
             </div>
 
-            {globalActive && globalDownload.silent ? null : (
             <div className="mt-4 rounded-2xl border border-[#e6d7bd] bg-white p-4">
               <div className="mb-2 flex justify-between gap-2 text-sm">
                 <strong className="text-[#164b61]">الصفحات المحفوظة للاختيار</strong>
@@ -1649,7 +1648,6 @@ function MushafDownloadStartup({
                   : alreadySaved === total ? 'هذا الاختيار محفوظ بالكامل على الجهاز.' : `المتبقي ${(total - alreadySaved).toLocaleString('ar-EG')} صفحة.`}
               </p>
             </div>
-            )}
 
             {mode === 'all' ? (
               <div className="mt-3 grid grid-cols-2 gap-2">
@@ -2215,7 +2213,7 @@ export default function MushafPage() {
         const primaryCache = await caches.open(SAMEE3_MUSHAF_PAGE_CACHE_NAME)
         const cachedResponse = (await primaryCache.match(url)) || (await caches.match(url))
         if (cachedResponse) {
-          const data = await readCachedJson(cachedResponse) as { success?: boolean; svg?: string }
+          const data = await cachedResponse.json()
           if (data?.success && data?.svg) {
             const value = String(data.svg)
             rememberPage(svgMemoryCacheRef.current, key, value)
@@ -2227,7 +2225,7 @@ export default function MushafPage() {
       // ننتقل إلى الشبكة.
     }
 
-    const data = await fetchMushafJson(url, { cache: 'no-store' }) as { success?: boolean; svg?: string }
+    const data = await fetchMushafJson(url) as { success?: boolean; svg?: string }
     if (!data?.success || !data?.svg) throw new Error(`لم يتم العثور على صفحة المصحف ${safePage}`)
     const value = String(data.svg)
     rememberPage(svgMemoryCacheRef.current, key, value)
@@ -2235,7 +2233,9 @@ export default function MushafPage() {
     try {
       if ('caches' in window) {
         const cache = await caches.open(SAMEE3_MUSHAF_PAGE_CACHE_NAME)
-        await storeJsonCompressed(cache, url, data)
+        await cache.put(url, new Response(JSON.stringify(data), {
+          headers: { 'Content-Type': 'application/json' },
+        }))
       }
     } catch {
       // لا نوقف القراءة بسبب فشل التخزين المؤقت.
@@ -2427,7 +2427,7 @@ export default function MushafPage() {
     const pendingPage = pendingNavigationPageRef.current
     if (!pendingPage || pendingPage !== pageNumber) return
     if (!pageData?.ayahs?.length) return
-    // النص المحفوظ وحده صفحة جاهزة للقراءة؛ غياب الرسم لا يعلّق التنقل.
+    if (!svg && !(riwaya === 'sousi' || riwaya === 'bazzi')) return
 
     // الصفحة الجديدة أصبحت جاهزة فعلًا. نُدخلها مكان الصفحة المنتهية
     // في نفس الإطار ونزيل الصفحة السفلية بعدها، بدون رجوع للصفحة القديمة.
@@ -2459,21 +2459,18 @@ export default function MushafPage() {
     // read from the existing local cache and never show a loading dialog.
     ;(async () => {
       try {
-        const [dataResult, svgResult] = await Promise.allSettled([
+        const [mainData, mainSvg] = await Promise.all([
           fetchPageData(pageNumber),
           fetchSvg(pageNumber),
         ])
         if (cancelled) return
-        if (dataResult.status === 'rejected') throw dataResult.reason
-        // غياب رسم الصفحة المطبوعة (لم يكتمل تحميله أو لا مساحة له)
-        // لا يمنع القراءة: النص المحفوظ يُعرض بخط المصحف.
-        const mainSvg = svgResult.status === 'fulfilled' ? svgResult.value : ''
-        setLoadedPage({ key: `${riwaya}:${pageNumber}`, data: dataResult.value, html: mainSvg })
+
+        setLoadedPage({ key: `${riwaya}:${pageNumber}`, data: mainData, html: mainSvg })
         setError('')
       } catch (loadError) {
         if (!cancelled) {
           console.error(loadError)
-          setError('تعذر فتح هذه الصفحة. إن كنت دون إنترنت فافتح التطبيق مرة متصلًا حتى يكتمل حفظ المصحف، ثم أعد المحاولة.')
+          setError(loadError instanceof Error ? loadError.message : 'تعذر فتح صفحة المصحف')
         }
       }
     })()
@@ -2837,14 +2834,16 @@ export default function MushafPage() {
     const safePage = clampPage(targetPage)
     const key = `${riwaya}:${safePage}`
     const cachedPreview = turnPreviewCacheRef.current.get(key)
-    if (cachedPreview?.data?.ayahs?.length) return cachedPreview
+    if (cachedPreview?.html) return cachedPreview
 
     const data = pageMemoryCacheRef.current.get(key) || null
     const rawSvg = svgMemoryCacheRef.current.get(key) || ''
 
-    if (!data?.ayahs?.length) return null
+    if (!data?.ayahs?.length || !rawSvg) return null
 
     const html = rawSvg
+
+    if (!html) return null
 
     const preview = { page: safePage, data, html }
     rememberPage(turnPreviewCacheRef.current, key, preview, 8)
@@ -2864,15 +2863,14 @@ export default function MushafPage() {
     try {
       const [data, rawSvg] = await Promise.all([
         fetchPageData(safePage),
-        fetchSvg(safePage).catch(() => ''),
+        fetchSvg(safePage),
       ])
 
       if (requestId !== turnPreviewRequestRef.current) return null
-      if (!data?.ayahs?.length) return null
 
-      // صفحة نصها محفوظ ورسمها لم يصل بعد تُفتح وتُقرأ، ولا تظهر
-      // رسالة تعذر فوق صفحة معروضة فعلًا.
       const html = rawSvg
+
+      if (!html) return null
 
       const preview = {
         page: safePage,
@@ -5353,7 +5351,7 @@ export default function MushafPage() {
               const hasPreview =
                 pageTurnTarget !== null &&
                 turnPreview?.page === pageTurnTarget &&
-                Boolean(turnPreview?.data?.ayahs?.length)
+                Boolean(turnPreview?.html)
 
               const active =
                 pageTurnPhase === 'committing' &&
@@ -6340,18 +6338,7 @@ function MushafPageSheet({ page, data, html, side, meta, activeAyahNumber, onAya
         <span className="ornament">☙</span>
       </div>
 
-      {isRealRiwayaImagePage ? <RiwayaReadablePage key={`${textRiwaya}:${page}`} data={data} riwaya={textRiwaya} page={page} activeAyahNumber={activeAyahNumber} onNavigate={onNavigate} /> : html ? <div className="samee3-page-art samee3-ayah-interactive" dangerouslySetInnerHTML={{ __html: html }} /> : data?.ayahs?.length ? (
-        <div className="samee3-page-art samee3-ayah-interactive" style={{ overflowY: 'auto', padding: '18px 16px 40px', textAlign: 'justify', textAlignLast: 'center', lineHeight: 2.2, fontFamily: "'Amiri Quran','Amiri',serif", fontSize: 26, color: '#192821' }}>
-          {data.ayahs.map((ayah, index) => (
-            <span key={ayah.key || ayah.number}>
-              {index > 0 && data.ayahs[index - 1].surah?.number !== ayah.surah?.number && ayah.numberInSurah === 1 ? (
-                <span style={{ display: 'block', textAlign: 'center', fontWeight: 700, color: '#936b35', padding: '10px 0 4px' }}>سورة {getSurahName(ayah.surah?.number)}</span>
-              ) : null}
-              <span data-ayah={`${ayah.surah?.number}:${ayah.numberInSurah}`} data-surah={ayah.surah?.number} data-ayah-number={ayah.numberInSurah} data-global-ayah={ayah.number}>{ayah.text} <span style={{ color: '#98743c' }}>﴿{arabicNumber(ayah.numberInSurah)}﴾</span></span>{' '}
-            </span>
-          ))}
-        </div>
-      ) : <div className="samee3-page-art" />}
+      {isRealRiwayaImagePage ? <RiwayaReadablePage key={`${textRiwaya}:${page}`} data={data} riwaya={textRiwaya} page={page} activeAyahNumber={activeAyahNumber} onNavigate={onNavigate} /> : <div className="samee3-page-art samee3-ayah-interactive" dangerouslySetInnerHTML={{ __html: html }} />}
 
     </section>
   )
