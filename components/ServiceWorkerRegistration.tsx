@@ -75,6 +75,22 @@ export default function ServiceWorkerRegistration() {
       setTarget(newest)
       void registrationRef.current?.update().catch(() => {})
       if (manual) reportUpdate('إصدار جديد متاح لمصحف سميع.')
+      // النسخ القديمة تحدّث نفسها: يُطبق التحديث تلقائيًا ما لم تكن
+      // تلاوة تعمل الآن، فعندها يبقى الزر للمستخدم حتى ينتهي.
+      const audioPlaying = Array.from(document.querySelectorAll('audio')).some((a) => !a.paused && !a.ended)
+      if (!audioPlaying) {
+        rememberBuild(newest)
+        window.setTimeout(() => {
+          const waiting = registrationRef.current?.waiting
+          if (waiting) {
+            pendingReloadRef.current = true
+            waiting.postMessage({ type: 'SKIP_WAITING' })
+            window.setTimeout(reload, 2000)
+          } else {
+            reload()
+          }
+        }, 1500)
+      }
     } catch {
       if (manual) reportUpdate('تعذّر فحص التحديث الآن؛ حاول لاحقًا.')
     } finally {

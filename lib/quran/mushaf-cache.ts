@@ -88,3 +88,44 @@ export async function fetchMushafJson(url: string, init: RequestInit = {}): Prom
     return await response.json()
   } finally { clearTimeout(timeout) }
 }
+
+/*
+ * رسم الصفحة المطبوعة ~٦٠٠ كيلوبايت، و٦٠٤ صفحات بلا ضغط تقارب ٣٥٠
+ * ميجابايت في Cache Storage فتتجاوز حصة سفاري على الآيفون ويفشل الحفظ.
+ * تُحفظ مضغوطة gzip (~٨٠ ميجابايت للمصحف كله) تحت نفس الرابط مع ترويسة
+ * تميّزها، والقراءة تفك الضغط. المتصفحات بلا CompressionStream تحفظ
+ * النص كما هو.
+ */
+export const GZIP_HEADER = 'x-samee3-gzip'
+
+export async function readCachedJson(response: Response): Promise<unknown> {
+  if (response.headers.get(GZIP_HEADER) === '1' && typeof DecompressionStream !== 'undefined' && response.body) {
+    const stream = response.body.pipeThrough(new DecompressionStream('gzip'))
+    return JSON.parse(await new Response(stream).text())
+  }
+  return response.json()
+}
+
+export async function storeJsonCompressed(cache: Cache, url: string, data: unknown): Promise<void> {
+  const text = JSON.stringify(data)
+  if (typeof CompressionStream !== 'undefined') {
+    try {
+      const stream = new Blob([text]).stream().pipeThrough(new CompressionStream('gzip'))
+      const body = await new Response(stream).blob()
+      if (body.size < text.length) {
+        await cache.put(url, new Response(body, {
+          headers: { 'Content-Type': 'application/json', [GZIP_HEADER]: '1' },
+        }))
+        return
+      }
+    } catch (error) {
+      if ((error as { name?: string })?.name === 'QuotaExceededError') throw error
+      /* fall through to plain storage */
+    }
+  }
+  await cache.put(url, new Response(text, { headers: { 'Content-Type': 'application/json' } }))
+}
+
+export const isQuotaError = (error: unknown): boolean =>
+  (error as { name?: string } | null)?.name === 'QuotaExceededError' ||
+  /quota/i.test(String((error as { message?: string } | null)?.message || ''))

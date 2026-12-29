@@ -79,6 +79,7 @@ const RIWAYAT = new Set([
 const MUSHAF_ENDPOINTS = new Set([
   '/api/quran',
   '/api/mushaf-svg',
+  '/api/mushaf-svg-hafs',
   '/api/mushaf-riwaya-image',
 ])
 
@@ -213,8 +214,23 @@ function isQuranPageRequest(request, url) {
     return false
   }
 
+  // ملفات الصفحات الثابتة: /quran-data/<riwaya>/<page>.json والفهرس
+  const staticPage = /^\/quran-data\/([a-z]+)\/(\d+|index)\.json$/.exec(pathOf(url))
+  if (staticPage) {
+    if (!RIWAYAT.has(staticPage[1])) return false
+    if (staticPage[2] === 'index') return true
+    const n = Number(staticPage[2])
+    return Number.isInteger(n) && n >= 1 && n <= 604
+  }
+
   if (!MUSHAF_ENDPOINTS.has(pathOf(url))) {
     return false
+  }
+
+  // رسم حفص روايته ضمنية في المسار نفسه
+  if (pathOf(url) === '/api/mushaf-svg-hafs') {
+    const n = Number(url.searchParams.get('page'))
+    return Number.isInteger(n) && n >= 1 && n <= 604
   }
 
   if (!RIWAYAT.has(url.searchParams.get('riwaya'))) {
