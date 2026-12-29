@@ -1,6 +1,6 @@
 // SAMEE3_AUDIO_LIBRARY_STABLE_V1: update service-worker code; never delete audio caches.
 try { importScripts('/sw-build.js') } catch (_) { /* offline first installation */ }
-const SW_VERSION = 'samee3-sw-v23-' + (self.SAMEE3_BUILD_ID || 'fallback')
+const SW_VERSION = 'samee3-sw-v24-' + (self.SAMEE3_BUILD_ID || 'fallback')
 
 const SHELL_CACHE = `${SW_VERSION}-shell`
 const NAV_CACHE = `${SW_VERSION}-navigation`
@@ -79,7 +79,6 @@ const RIWAYAT = new Set([
 const MUSHAF_ENDPOINTS = new Set([
   '/api/quran',
   '/api/mushaf-svg',
-  '/api/mushaf-svg-hafs',
   '/api/mushaf-riwaya-image',
 ])
 
@@ -214,23 +213,8 @@ function isQuranPageRequest(request, url) {
     return false
   }
 
-  // ملفات الصفحات الثابتة: /quran-data/<riwaya>/<page>.json والفهرس
-  const staticPage = /^\/quran-data\/([a-z]+)\/(\d+|index)\.json$/.exec(pathOf(url))
-  if (staticPage) {
-    if (!RIWAYAT.has(staticPage[1])) return false
-    if (staticPage[2] === 'index') return true
-    const n = Number(staticPage[2])
-    return Number.isInteger(n) && n >= 1 && n <= 604
-  }
-
   if (!MUSHAF_ENDPOINTS.has(pathOf(url))) {
     return false
-  }
-
-  // رسم حفص روايته ضمنية في المسار نفسه
-  if (pathOf(url) === '/api/mushaf-svg-hafs') {
-    const n = Number(url.searchParams.get('page'))
-    return Number.isInteger(n) && n >= 1 && n <= 604
   }
 
   if (!RIWAYAT.has(url.searchParams.get('riwaya'))) {
@@ -271,10 +255,19 @@ async function serveQuranPage(request, url) {
     return saved
   }
 
-  // لا يحفظ الـSW نسخة ثانية غير مضغوطة: القارئ ومدير التحميل
-  // يحفظان الصفحة مضغوطة في نفس الكاش، والنسخة المكررة كانت
-  // تستهلك حصة تخزين سفاري وتفشل تحميل المصحف كله.
-  return fetch(request)
+  const response = await fetch(request)
+
+  const category =
+    pathOf(url) === '/api/mushaf-riwaya-image'
+      ? 'image'
+      : 'json'
+
+  try {
+    const cache = await caches.open(MUSHAF_PAGE_CACHE)
+    await storeIfSafe(cache, request, response, category)
+  } catch { /* Storage restrictions must not break online reading. */ }
+
+  return response
 }
 
 // ========================================
@@ -990,6 +983,21 @@ self.addEventListener(
               caches.delete(name),
             ),
         )
+
+        // حذف رسم الصفحات التالف من إصدارات الضغط/التقريب (v<=3 حفص،
+        // v<=6 بقية الروايات) ليُعاد جلبه بالرسم الأصلي كما كان.
+        try {
+          const mushafCache = await caches.open(MUSHAF_PAGE_CACHE)
+          const requests = await mushafCache.keys()
+          await Promise.all(requests.map((request) => {
+            const u = new URL(request.url)
+            const v = u.searchParams.get('v')
+            const damaged =
+              (u.pathname === '/api/mushaf-svg-hafs' && v !== '4') ||
+              (u.pathname === '/api/mushaf-svg' && v !== '7')
+            return damaged ? mushafCache.delete(request) : Promise.resolve(false)
+          }))
+        } catch {}
 
         await self.clients.claim()
       })(),

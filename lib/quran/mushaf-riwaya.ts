@@ -71,26 +71,3 @@ export function resolveMushafRiwaya(
   if (isMushafRiwaya(urlRiwaya)) return urlRiwaya
   return savedRiwaya ?? DEFAULT_MUSHAF_RIWAYA
 }
-
-/**
- * قرار التحميل التلقائي لصفحات حفص عن عاصم عند فتح التطبيق/الموقع:
- * حتى لو لم يحمّل المستخدم أي صفحة بنفسه، تبدأ صفحات حفص (٦٠٤) في
- * التحميل في الخلفية أول فتح متصل وتُحفظ للعمل دون إنترنت، وتستكمل
- * الناقص فقط. الإيقاف الصريح من المستخدم يُحترم فلا يُعاد التشغيل
- * فوقه، وإن كانت حفص كاملة أصلًا فلا يبدأ شيء ولا تظهر بطاقة.
- * أي مهمة محفوظة لروايات أخرى تُدمج مع حفص دون حذف أي رواية.
- */
-export function planAutoHafsDownload(input: {
-  savedTargets: readonly string[] | null
-  paused: boolean
-  storageSupported: boolean
-  hafsSavedPages: number
-  totalPages?: number
-}): MushafRiwaya[] | null {
-  if (!input.storageSupported || input.paused) return null
-  const saved = (input.savedTargets ?? []).filter(isMushafRiwaya)
-  const targets = [...new Set<MushafRiwaya>([...saved, DEFAULT_MUSHAF_RIWAYA])]
-  const total = input.totalPages ?? 604
-  if (!saved.length && input.hafsSavedPages >= total) return null
-  return targets
-}

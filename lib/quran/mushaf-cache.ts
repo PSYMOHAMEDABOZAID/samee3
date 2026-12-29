@@ -12,7 +12,7 @@ export const pageDataUrl = (riwaya: RiwayaId, page: number) => `/quran-data/${ri
  * الحافة بلا تشغيل الـWorker. بقية الروايات المطبوعة ما زالت من الراوت.
  */
 export const pageSvgUrl = (riwaya: RiwayaId, page: number) =>
-  riwaya === 'hafs' ? `/api/mushaf-svg-hafs?page=${page}&v=3` : `/api/mushaf-svg?riwaya=${riwaya}&page=${page}&v=6`
+  riwaya === 'hafs' ? `/api/mushaf-svg-hafs?page=${page}&v=4` : `/api/mushaf-svg?riwaya=${riwaya}&page=${page}&v=7`
 export const pageImageUrl = (riwaya: RiwayaId, page: number) => `/api/mushaf-riwaya-image?riwaya=${riwaya}&page=${page}&v=5`
 export const readingMapUrl = (riwaya: RiwayaId) => `/quran-data/${riwaya}/index.json`
 
@@ -32,7 +32,7 @@ export async function matchReadingMapCache(cache: Cache, riwaya: RiwayaId): Prom
 
 const VERSIONS: Record<string, { version: string; part: number }> = {
   '/api/quran': { version: '6', part: 1 },
-  '/api/mushaf-svg': { version: '6', part: 2 },
+  '/api/mushaf-svg': { version: '7', part: 2 },
   '/api/mushaf-riwaya-image': { version: '5', part: 4 },
 }
 const RIWAYAT = new Set(['hafs', 'warsh', 'qalun', 'douri', 'shubah', 'sousi', 'bazzi'])
@@ -44,7 +44,7 @@ export function cachedPagePart(value: string, origin: string): { riwaya: RiwayaI
     // رسم صفحة حفص من الملف الثابت: /api/mushaf-svg-hafs?page=<n>&v=1
     if (url.pathname === '/api/mushaf-svg-hafs') {
       const page = Number(url.searchParams.get('page'))
-      if (url.origin !== origin || url.searchParams.get('v') !== '3' ||
+      if (url.origin !== origin || url.searchParams.get('v') !== '4' ||
         !Number.isInteger(page) || page < 1 || page > 604) return null
       return { riwaya: 'hafs', page, part: 2 }
     }
@@ -88,64 +88,3 @@ export async function fetchMushafJson(url: string, init: RequestInit = {}): Prom
     return await response.json()
   } finally { clearTimeout(timeout) }
 }
-
-/*
- * رسم الصفحة المطبوعة ~٦٠٠ كيلوبايت، و٦٠٤ صفحات بلا ضغط تقارب ٣٥٠
- * ميجابايت في Cache Storage فتتجاوز حصة سفاري على الآيفون ويفشل الحفظ.
- * تُحفظ مضغوطة gzip (~٨٠ ميجابايت للمصحف كله) تحت نفس الرابط مع ترويسة
- * تميّزها، والقراءة تفك الضغط. المتصفحات بلا CompressionStream تحفظ
- * النص كما هو.
- */
-export const GZIP_HEADER = 'x-samee3-gzip'
-
-export async function readCachedJson(response: Response): Promise<unknown> {
-  if (response.headers.get(GZIP_HEADER) === '1' && typeof DecompressionStream !== 'undefined' && response.body) {
-    const stream = response.body.pipeThrough(new DecompressionStream('gzip'))
-    return JSON.parse(await new Response(stream).text())
-  }
-  return response.json()
-}
-
-/*
- * إحداثيات مسارات رسم الصفحة تحمل ٦ خانات عشرية لا تراها العين، لكن
- * مسارات الحروف نفسها إحداثيات نسبية صغيرة (أقل من وحدة غالبًا):
- * تقريبها لخانة واحدة يمحو الحروف وتبقى زخارف أرقام الآيات وحدها
- * (صفحة ٤٠٢ على آيفون محمد). لذلك تُقرَّب الأرقام الكبيرة فقط لخانة
- * واحدة، والصغيرة لخانتين تحفظان شكل الحرف (فحص بصري صفحة ٤٠٢)، داخل d فقط.
- */
-export function compactSvgArt(svg: string): string {
-  return svg.replace(/(\s)d="([^"]*)"/g, (_m, space: string, d: string) =>
-    `${space}d="${d.replace(/-?\d+\.\d+/g, (n) => {
-      const value = Number(n)
-      const places = Math.abs(value) >= 10 ? 1 : 2
-      const rounded = Math.round(value * 10 ** places) / 10 ** places
-      return String(rounded)
-    })}"`)
-}
-
-export async function storeJsonCompressed(cache: Cache, url: string, data: unknown): Promise<void> {
-  const value = data && typeof data === 'object' && typeof (data as { svg?: unknown }).svg === 'string'
-    ? { ...(data as object), svg: compactSvgArt((data as { svg: string }).svg) }
-    : data
-  const text = JSON.stringify(value)
-  if (typeof CompressionStream !== 'undefined') {
-    try {
-      const stream = new Blob([text]).stream().pipeThrough(new CompressionStream('gzip'))
-      const body = await new Response(stream).blob()
-      if (body.size < text.length) {
-        await cache.put(url, new Response(body, {
-          headers: { 'Content-Type': 'application/json', [GZIP_HEADER]: '1' },
-        }))
-        return
-      }
-    } catch (error) {
-      if ((error as { name?: string })?.name === 'QuotaExceededError') throw error
-      /* fall through to plain storage */
-    }
-  }
-  await cache.put(url, new Response(text, { headers: { 'Content-Type': 'application/json' } }))
-}
-
-export const isQuotaError = (error: unknown): boolean =>
-  (error as { name?: string } | null)?.name === 'QuotaExceededError' ||
-  /quota/i.test(String((error as { message?: string } | null)?.message || ''))

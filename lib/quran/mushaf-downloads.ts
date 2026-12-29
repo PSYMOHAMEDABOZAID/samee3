@@ -3,18 +3,11 @@ import { cachedPagePart, MUSHAF_PAGE_CACHE } from './mushaf-cache'
 
 export const DOWNLOADS_CHANGED = 'samee3-mushaf-downloads-changed'
 export const TOTAL_MUSHAF_PAGES = 604
-export type MushafCacheSummary = {
-  completed: Record<RiwayaId, Set<number>>
-  text: Record<RiwayaId, Set<number>>
-  art: Record<RiwayaId, Set<number>>
-  supported: boolean
-}
+export type MushafCacheSummary = { completed: Record<RiwayaId, Set<number>>; supported: boolean }
 
 export async function inspectMushafDownloads(): Promise<MushafCacheSummary> {
   const completed = Object.fromEntries(RIWAYAT.map((item) => [item.id, new Set<number>()])) as Record<RiwayaId, Set<number>>
-  const text = Object.fromEntries(RIWAYAT.map((item) => [item.id, new Set<number>()])) as Record<RiwayaId, Set<number>>
-  const art = Object.fromEntries(RIWAYAT.map((item) => [item.id, new Set<number>()])) as Record<RiwayaId, Set<number>>
-  if (typeof window === 'undefined' || !('caches' in window)) return { completed, text, art, supported: false }
+  if (typeof window === 'undefined' || !('caches' in window)) return { completed, supported: false }
   const flags = Object.fromEntries(RIWAYAT.map((item) => [item.id, new Uint8Array(605)])) as Record<RiwayaId, Uint8Array>
   try {
     const names = await caches.keys()
@@ -29,12 +22,10 @@ export async function inspectMushafDownloads(): Promise<MushafCacheSummary> {
       const needed = id === 'sousi' || id === 'bazzi' ? 7 : 3
       for (let page = 1; page <= TOTAL_MUSHAF_PAGES; page += 1) {
         if ((flags[id][page] & needed) === needed) completed[id].add(page)
-        if (flags[id][page] & 1) text[id].add(page)
-        if ((flags[id][page] & (needed & ~1)) === (needed & ~1)) art[id].add(page)
       }
     }
-    return { completed, text, art, supported: true }
-  } catch { return { completed, text, art, supported: false } }
+    return { completed, supported: true }
+  } catch { return { completed, supported: false } }
 }
 
 export function currentMushafReading(): RiwayaId {

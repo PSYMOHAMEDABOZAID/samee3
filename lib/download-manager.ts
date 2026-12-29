@@ -1,9 +1,8 @@
 'use client'
 
 import { announceMushafDownloadsChanged, inspectMushafDownloads, TOTAL_MUSHAF_PAGES } from './quran/mushaf-downloads'
-import { compactStoredMushafArt, prefetchMushafPagePart, type PrefetchPart } from './quran/mushaf-prefetch'
+import { prefetchMushafPage } from './quran/mushaf-prefetch'
 import type { RiwayaId } from './quran/Samee3DataAdapter'
-import { planAutoHafsDownload } from './quran/mushaf-riwaya'
 
 /**
  * Global download manager.
@@ -30,14 +29,12 @@ export type DownloadState = {
   failed: number
   message: string
   updatedAt: number
-  /** تحميل حفص التلقائي صامت: لا بطاقة ولا شريط ولا رسالة تقدم. */
-  silent: boolean
 }
 
 const STORAGE_KEY = 'samee3_download_job_v1'
 const listeners = new Set<() => void>()
 let state: DownloadState = {
-  status: 'idle', title: '', targets: [], done: 0, total: 0, failed: 0, message: '', updatedAt: 0, silent: true,
+  status: 'idle', title: '', targets: [], done: 0, total: 0, failed: 0, message: '', updatedAt: 0,
 }
 let running = false
 let pauseRequested = false
@@ -59,7 +56,6 @@ function persist() {
       kind: 'mushaf-pages',
       targets: state.targets,
       paused: state.status === 'paused',
-      silent: state.silent,
       done: state.done,
       total: state.total,
       updatedAt: Date.now(),
@@ -105,22 +101,14 @@ async function runJob(targets: RiwayaId[]): Promise<void> {
       persist()
       return
     }
-    // النص أولًا لكل الصفحات (خفيف، ويكفي للقراءة دون نت)، ثم رسم
-    // الصفحات المطبوعة. ترتيب صفحة-صفحة كان يترك آخر المصحف بلا أي
-    // حفظ إذا توقف التحميل أو امتلأت مساحة الجهاز في المنتصف.
-    // تحرير مساحة الرسم المحفوظ قديمًا قبل طلب المزيد، ثم النص أولًا.
-    if (targets.some((id) => summary.art[id].size < TOTAL_MUSHAF_PAGES)) {
-      await compactStoredMushafArt().catch(() => undefined)
-    }
-    const queue: Array<{ id: RiwayaId; page: number; part: PrefetchPart }> = []
-    for (const part of ['text', 'art'] as PrefetchPart[]) {
-      for (const id of targets) {
-        for (let page = 1; page <= TOTAL_MUSHAF_PAGES; page += 1) {
-          if (!summary[part][id].has(page)) queue.push({ id, page, part })
-        }
+    const queue: Array<{ id: RiwayaId; page: number }> = []
+    let alreadyDone = 0
+    for (const id of targets) {
+      alreadyDone += summary.completed[id].size
+      for (let page = 1; page <= TOTAL_MUSHAF_PAGES; page += 1) {
+        if (!summary.completed[id].has(page)) queue.push({ id, page })
       }
     }
-    const alreadyDone = targets.reduce((sum, id) => sum + summary.completed[id].size, 0)
     const total = targets.length * TOTAL_MUSHAF_PAGES
     emit({
       status: 'running', targets, total, done: alreadyDone, failed: 0,
@@ -137,11 +125,9 @@ async function runJob(targets: RiwayaId[]): Promise<void> {
     const connection = (navigator as Navigator & { connection?: { effectiveType?: string; saveData?: boolean } }).connection
     const slow = connection?.saveData === true || connection?.effectiveType === '2g' || connection?.effectiveType === 'slow-2g'
     const ios = /iPad|iPhone|iPod/.test(navigator.userAgent)
-    const parallel = slow ? 1 : ios ? 4 : 3
+    const parallel = slow ? 1 : ios ? 2 : 3
 
     let nextIndex = 0
-    let quotaHit = false
-    let quotaStreak = 0
     let done = alreadyDone
     let failed = 0
     let lastPersist = Date.now()
@@ -156,19 +142,7 @@ async function runJob(targets: RiwayaId[]): Promise<void> {
         for (let attempt = 0; !saved && !pauseRequested; attempt += 1) {
           await waitForNetwork()
           if (pauseRequested) break
-          let result: 'saved' | 'quota' | 'failed' = 'failed'
-          try { result = await prefetchMushafPagePart(task.id, task.page, task.part) } catch { result = 'failed' }
-          if (result === 'quota') {
-            // صفحة لم تدخل المساحة لا توقف المصحف كله: صفحات أصغر قد
-            // تدخل، والمحاولة تتجدد في كل فتح. نتوقف هذه الجلسة فقط
-            // بعد تعثرات متتالية كثيرة، والنص الكامل مضمون قبل الرسم.
-            quotaHit = true
-            quotaStreak += 1
-            if (quotaStreak >= 30) nextIndex = queue.length
-            break
-          }
-          if (result === 'saved') quotaStreak = 0
-          saved = result === 'saved'
+          try { saved = await prefetchMushafPage(task.id, task.page) } catch { saved = false }
           if (!saved && !pauseRequested) {
             failed += 1
             emit({
@@ -183,11 +157,9 @@ async function runJob(targets: RiwayaId[]): Promise<void> {
             if (!pauseRequested) emit({ status: 'running', message: 'جاري التحميل… يمكنك التنقل بين الأقسام ولن يتوقف.' })
           }
         }
-        if (saved && task.part === 'text') {
-          done = Math.min(total, done + 1)
-          emit({ done, status: 'running', message: 'جاري حفظ نص المصحف للقراءة دون إنترنت…' })
-        } else if (saved) {
-          emit({ status: 'running', message: 'اكتمل النص. جاري حفظ رسم الصفحات المطبوعة…' })
+        if (saved) {
+          done += 1
+          emit({ done, status: 'running' })
           if (Date.now() - lastPersist > 2000) { lastPersist = Date.now(); persist() }
         }
       }
@@ -201,21 +173,16 @@ async function runJob(targets: RiwayaId[]): Promise<void> {
       return
     }
     const verified = await inspectMushafDownloads()
-    const finalDone = targets.reduce((sum, id) => sum + verified.text[id].size, 0)
-    const textComplete = targets.every((id) => verified.text[id].size === TOTAL_MUSHAF_PAGES)
+    const finalDone = targets.reduce((sum, id) => sum + verified.completed[id].size, 0)
     const complete = targets.every((id) => verified.completed[id].size === TOTAL_MUSHAF_PAGES)
     emit({
-      status: complete || (textComplete && quotaHit) ? 'complete' : 'waiting',
+      status: complete ? 'complete' : 'waiting',
       done: finalDone,
-      message: complete
-        ? 'اكتمل حفظ الصفحات بالكامل. المصحف يعمل دون إنترنت.'
-        : textComplete && quotaHit
-          ? 'اكتمل حفظ نص المصحف كاملًا ويعمل دون إنترنت. مساحة الجهاز لا تكفي حاليًا لرسم كل الصفحات المطبوعة.'
-          : 'تبقى صفحات قليلة. سيستكمل التحميل تلقائيًا.',
+      message: complete ? 'اكتمل حفظ الصفحات بالكامل.' : 'تبقى صفحات قليلة. سيستكمل التحميل تلقائيًا.',
     })
     persist()
     announceMushafDownloadsChanged()
-    if (!complete && !textComplete && !pauseRequested) {
+    if (!complete && !pauseRequested) {
       // Anything still missing goes through another automatic pass.
       running = false
       await sleep(5000)
@@ -234,11 +201,11 @@ async function runJob(targets: RiwayaId[]): Promise<void> {
   }
 }
 
-export function startMushafDownload(targets: RiwayaId[], title = 'تحميل صفحات المصحف', manual = true): void {
+export function startMushafDownload(targets: RiwayaId[], title = 'تحميل صفحات المصحف'): void {
   const unique = [...new Set(targets)]
   if (!unique.length) return
   pauseRequested = false
-  emit({ status: 'running', title, targets: unique, silent: !manual, message: 'جاري تجهيز التحميل…' })
+  emit({ status: 'running', title, targets: unique, message: 'جاري تجهيز التحميل…' })
   persist()
   wake()
   if (!running) void runJob(unique)
@@ -285,49 +252,18 @@ export function initDownloadManager(): void {
 
   try {
     const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null') as {
-      kind?: string; targets?: RiwayaId[]; paused?: boolean; done?: number; total?: number; silent?: boolean
+      kind?: string; targets?: RiwayaId[]; paused?: boolean; done?: number; total?: number
     } | null
-    const savedTargets = saved?.kind === 'mushaf-pages' && Array.isArray(saved.targets) && saved.targets.length
-      ? saved.targets
-      : null
-    if (savedTargets) {
-      // حفص عن عاصم تُدمج دائمًا في أي مهمة محفوظة حتى تتحمل تلقائيًا
-      // للعمل دون إنترنت، دون حذف أي رواية اختارها المستخدم. الإيقاف
-      // الصريح يبقى محترمًا: لا تشغيل فوقه، والاستكمال يشمل حفص.
-      const targets = [...new Set<RiwayaId>([...savedTargets, 'hafs'])]
-      // التحميل التلقائي الصامت يستكمل دائمًا عند كل فتح؛ الإيقاف
-      // المحترم هو إيقاف مهمة طلبها المستخدم بنفسه فقط.
-      const paused = Boolean(saved?.paused) && saved?.silent === false
+    if (saved?.kind === 'mushaf-pages' && Array.isArray(saved.targets) && saved.targets.length) {
       emit({
-        status: paused ? 'paused' : 'waiting',
-        silent: saved?.silent !== false,
+        status: saved.paused ? 'paused' : 'waiting',
         title: 'تحميل صفحات المصحف',
-        targets,
-        done: saved?.done || 0,
-        total: targets.length * TOTAL_MUSHAF_PAGES,
-        message: paused ? 'التحميل موقوف بطلبك.' : 'استكمال التحميل تلقائيًا…',
+        targets: saved.targets,
+        done: saved.done || 0,
+        total: saved.total || saved.targets.length * TOTAL_MUSHAF_PAGES,
+        message: saved.paused ? 'التحميل موقوف بطلبك.' : 'استكمال التحميل تلقائيًا…',
       })
-      persist()
-      if (!paused) void runJob(targets)
-      return
+      if (!saved.paused) void runJob(saved.targets)
     }
   } catch { /* a corrupt descriptor must not block the app */ }
-
-  // أول فتح دون أي مهمة محفوظة: صفحات حفص عن عاصم تتحمل تلقائيًا في
-  // الخلفية حتى يعمل المصحف دون إنترنت ولو لم يحمّل المستخدم أي صفحة
-  // بنفسه. إن كانت كاملة أصلًا لا يبدأ شيء ولا تظهر بطاقة تحميل، وإن
-  // كان الجهاز غير متصل تنتظر المهمة وتستكمل وحدها عند عودة النت.
-  void inspectMushafDownloads().then((summary) => {
-    if (running || pauseRequested || state.status !== 'idle') return
-    const targets = planAutoHafsDownload({
-      savedTargets: null,
-      paused: false,
-      storageSupported: summary.supported,
-      hafsSavedPages: summary.completed.hafs.size,
-      totalPages: TOTAL_MUSHAF_PAGES,
-    })
-    if (targets?.length) {
-      startMushafDownload(targets as RiwayaId[], 'تحميل مصحف حفص عن عاصم تلقائيًا', false)
-    }
-  }).catch(() => undefined)
 }
