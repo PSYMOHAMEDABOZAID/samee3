@@ -69,7 +69,7 @@ import {
   saveMushafRiwaya,
   type MushafRiwaya,
 } from '@/lib/quran/mushaf-riwaya'
-import { pageDataUrl, pageSvgUrl, pageImageUrl, readingMapUrl, rememberPage, fetchMushafJson, matchPageCache, matchReadingMapCache } from '@/lib/quran/mushaf-cache'
+import { pageDataUrl, pageSvgUrl, pageImageUrl, readingMapUrl, rememberPage, fetchMushafJson, matchPageCache, matchReadingMapCache, readCachedJson, storeJsonCompressed } from '@/lib/quran/mushaf-cache'
 
 // المصحف المجمع لمشاري العفاسي هو الافتراضي للمصحف (حفص).
 const DEFAULT_RECITER_API_ID = ALAFASY_COLLECTED_RECITER_ID
@@ -2213,7 +2213,7 @@ export default function MushafPage() {
         const primaryCache = await caches.open(SAMEE3_MUSHAF_PAGE_CACHE_NAME)
         const cachedResponse = (await primaryCache.match(url)) || (await caches.match(url))
         if (cachedResponse) {
-          const data = await cachedResponse.json()
+          const data = await readCachedJson(cachedResponse) as { success?: boolean; svg?: string }
           if (data?.success && data?.svg) {
             const value = String(data.svg)
             rememberPage(svgMemoryCacheRef.current, key, value)
@@ -2233,9 +2233,7 @@ export default function MushafPage() {
     try {
       if ('caches' in window) {
         const cache = await caches.open(SAMEE3_MUSHAF_PAGE_CACHE_NAME)
-        await cache.put(url, new Response(JSON.stringify(data), {
-          headers: { 'Content-Type': 'application/json' },
-        }))
+        await storeJsonCompressed(cache, url, data)
       }
     } catch {
       // لا نوقف القراءة بسبب فشل التخزين المؤقت.
@@ -2459,18 +2457,21 @@ export default function MushafPage() {
     // read from the existing local cache and never show a loading dialog.
     ;(async () => {
       try {
-        const [mainData, mainSvg] = await Promise.all([
+        const [dataResult, svgResult] = await Promise.allSettled([
           fetchPageData(pageNumber),
           fetchSvg(pageNumber),
         ])
         if (cancelled) return
-
-        setLoadedPage({ key: `${riwaya}:${pageNumber}`, data: mainData, html: mainSvg })
+        if (dataResult.status === 'rejected') throw dataResult.reason
+        // غياب رسم الصفحة المطبوعة (لم يكتمل تحميله أو لا مساحة له)
+        // لا يمنع القراءة: النص المحفوظ يُعرض بخط المصحف.
+        const mainSvg = svgResult.status === 'fulfilled' ? svgResult.value : ''
+        setLoadedPage({ key: `${riwaya}:${pageNumber}`, data: dataResult.value, html: mainSvg })
         setError('')
       } catch (loadError) {
         if (!cancelled) {
           console.error(loadError)
-          setError(loadError instanceof Error ? loadError.message : 'تعذر فتح صفحة المصحف')
+          setError('تعذر فتح هذه الصفحة. إن كنت دون إنترنت فافتح التطبيق مرة متصلًا حتى يكتمل حفظ المصحف، ثم أعد المحاولة.')
         }
       }
     })()
@@ -6338,7 +6339,18 @@ function MushafPageSheet({ page, data, html, side, meta, activeAyahNumber, onAya
         <span className="ornament">☙</span>
       </div>
 
-      {isRealRiwayaImagePage ? <RiwayaReadablePage key={`${textRiwaya}:${page}`} data={data} riwaya={textRiwaya} page={page} activeAyahNumber={activeAyahNumber} onNavigate={onNavigate} /> : <div className="samee3-page-art samee3-ayah-interactive" dangerouslySetInnerHTML={{ __html: html }} />}
+      {isRealRiwayaImagePage ? <RiwayaReadablePage key={`${textRiwaya}:${page}`} data={data} riwaya={textRiwaya} page={page} activeAyahNumber={activeAyahNumber} onNavigate={onNavigate} /> : html ? <div className="samee3-page-art samee3-ayah-interactive" dangerouslySetInnerHTML={{ __html: html }} /> : data?.ayahs?.length ? (
+        <div className="samee3-page-art samee3-ayah-interactive" style={{ overflowY: 'auto', padding: '18px 16px 40px', textAlign: 'justify', textAlignLast: 'center', lineHeight: 2.2, fontFamily: "'Amiri Quran','Amiri',serif", fontSize: 26, color: '#192821' }}>
+          {data.ayahs.map((ayah, index) => (
+            <span key={ayah.key || ayah.number}>
+              {index > 0 && data.ayahs[index - 1].surah?.number !== ayah.surah?.number && ayah.numberInSurah === 1 ? (
+                <span style={{ display: 'block', textAlign: 'center', fontWeight: 700, color: '#936b35', padding: '10px 0 4px' }}>سورة {getSurahName(ayah.surah?.number)}</span>
+              ) : null}
+              <span data-ayah={`${ayah.surah?.number}:${ayah.numberInSurah}`} data-surah={ayah.surah?.number} data-ayah-number={ayah.numberInSurah} data-global-ayah={ayah.number}>{ayah.text} <span style={{ color: '#98743c' }}>﴿{arabicNumber(ayah.numberInSurah)}﴾</span></span>{' '}
+            </span>
+          ))}
+        </div>
+      ) : <div className="samee3-page-art" />}
 
     </section>
   )
