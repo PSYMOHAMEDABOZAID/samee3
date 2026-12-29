@@ -96,7 +96,7 @@ async function prefetchArt(cache: Cache, riwaya: RiwayaId, page: number, signal?
   if (!svgOk) {
     if (!navigator.onLine) return 'failed'
     try {
-      const response = await fetchWithTimeout(svgUrl, { cache: 'force-cache' }, signal)
+      const response = await fetchWithTimeout(svgUrl, { cache: 'no-store' }, signal)
       if (!response.ok) return 'failed'
       const data = await response.json().catch(() => null) as { success?: unknown; svg?: unknown } | null
       if (!data?.success || !data?.svg) return 'failed'
