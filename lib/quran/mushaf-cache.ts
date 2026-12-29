@@ -111,13 +111,13 @@ export async function readCachedJson(response: Response): Promise<unknown> {
  * مسارات الحروف نفسها إحداثيات نسبية صغيرة (أقل من وحدة غالبًا):
  * تقريبها لخانة واحدة يمحو الحروف وتبقى زخارف أرقام الآيات وحدها
  * (صفحة ٤٠٢ على آيفون محمد). لذلك تُقرَّب الأرقام الكبيرة فقط لخانة
- * واحدة، والصغيرة لثلاث خانات تحفظ شكل الحرف، داخل d فقط.
+ * واحدة، والصغيرة لخانتين تحفظان شكل الحرف (فحص بصري صفحة ٤٠٢)، داخل d فقط.
  */
 export function compactSvgArt(svg: string): string {
   return svg.replace(/(\s)d="([^"]*)"/g, (_m, space: string, d: string) =>
     `${space}d="${d.replace(/-?\d+\.\d+/g, (n) => {
       const value = Number(n)
-      const places = Math.abs(value) >= 10 ? 1 : 3
+      const places = Math.abs(value) >= 10 ? 1 : 2
       const rounded = Math.round(value * 10 ** places) / 10 ** places
       return String(rounded)
     })}"`)
