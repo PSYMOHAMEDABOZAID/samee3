@@ -2,7 +2,7 @@
 
 import {
   MUSHAF_PAGE_CACHE, pageDataUrl, pageImageUrl, pageSvgUrl, readingMapUrl,
-  matchPageCache, matchReadingMapCache, readCachedJson, storeJsonCompressed, isQuotaError,
+  matchPageCache, matchReadingMapCache, readCachedJson, storeJsonCompressed, isQuotaError, compactSvgArt,
 } from './mushaf-cache'
 import type { RiwayaId } from './Samee3DataAdapter'
 
@@ -139,4 +139,28 @@ export async function prefetchMushafPage(riwaya: RiwayaId, page: number, signal?
   const text = await prefetchMushafPagePart(riwaya, page, 'text', signal)
   if (text !== 'saved') return false
   return (await prefetchMushafPagePart(riwaya, page, 'art', signal)) === 'saved'
+}
+
+/**
+ * صفحات رسم حُفظت قبل التقريب تأكل ~١٥٧ كيلوبايت للصفحة فتمنع بقية
+ * المصحف من الدخول في مساحة سفاري. تُعاد كتابتها محليًا مقربة (~٥٤)
+ * دون أي شبكة، فتتحرر المساحة ويكمل التحميل التلقائي الباقي.
+ */
+export async function compactStoredMushafArt(): Promise<void> {
+  if (typeof window === 'undefined' || !('caches' in window)) return
+  const cache = await caches.open(MUSHAF_PAGE_CACHE).catch(() => null)
+  if (!cache) return
+  for (const request of await cache.keys().catch(() => [] as Request[])) {
+    try {
+      const url = new URL(request.url)
+      if (!url.pathname.startsWith('/api/mushaf-svg')) continue
+      const stored = await cache.match(request)
+      if (!stored) continue
+      const blob = await stored.clone().blob()
+      if (blob.size <= 90 * 1024) continue
+      const data = await readCachedJson(stored).catch(() => null) as { success?: unknown; svg?: unknown } | null
+      if (!data?.success || typeof data.svg !== 'string') continue
+      await storeJsonCompressed(cache, request.url, { ...data, svg: compactSvgArt(data.svg) })
+    } catch { /* صفحة واحدة متعثرة لا توقف الباقي */ }
+  }
 }

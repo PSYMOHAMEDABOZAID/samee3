@@ -1633,6 +1633,7 @@ function MushafDownloadStartup({
               ) : null}
             </div>
 
+            {globalActive && globalDownload.silent ? null : (
             <div className="mt-4 rounded-2xl border border-[#e6d7bd] bg-white p-4">
               <div className="mb-2 flex justify-between gap-2 text-sm">
                 <strong className="text-[#164b61]">الصفحات المحفوظة للاختيار</strong>
@@ -1648,6 +1649,7 @@ function MushafDownloadStartup({
                   : alreadySaved === total ? 'هذا الاختيار محفوظ بالكامل على الجهاز.' : `المتبقي ${(total - alreadySaved).toLocaleString('ar-EG')} صفحة.`}
               </p>
             </div>
+            )}
 
             {mode === 'all' ? (
               <div className="mt-3 grid grid-cols-2 gap-2">
@@ -2425,7 +2427,7 @@ export default function MushafPage() {
     const pendingPage = pendingNavigationPageRef.current
     if (!pendingPage || pendingPage !== pageNumber) return
     if (!pageData?.ayahs?.length) return
-    if (!svg && !(riwaya === 'sousi' || riwaya === 'bazzi')) return
+    // النص المحفوظ وحده صفحة جاهزة للقراءة؛ غياب الرسم لا يعلّق التنقل.
 
     // الصفحة الجديدة أصبحت جاهزة فعلًا. نُدخلها مكان الصفحة المنتهية
     // في نفس الإطار ونزيل الصفحة السفلية بعدها، بدون رجوع للصفحة القديمة.
@@ -2835,16 +2837,14 @@ export default function MushafPage() {
     const safePage = clampPage(targetPage)
     const key = `${riwaya}:${safePage}`
     const cachedPreview = turnPreviewCacheRef.current.get(key)
-    if (cachedPreview?.html) return cachedPreview
+    if (cachedPreview?.data?.ayahs?.length) return cachedPreview
 
     const data = pageMemoryCacheRef.current.get(key) || null
     const rawSvg = svgMemoryCacheRef.current.get(key) || ''
 
-    if (!data?.ayahs?.length || !rawSvg) return null
+    if (!data?.ayahs?.length) return null
 
     const html = rawSvg
-
-    if (!html) return null
 
     const preview = { page: safePage, data, html }
     rememberPage(turnPreviewCacheRef.current, key, preview, 8)
@@ -2864,14 +2864,15 @@ export default function MushafPage() {
     try {
       const [data, rawSvg] = await Promise.all([
         fetchPageData(safePage),
-        fetchSvg(safePage),
+        fetchSvg(safePage).catch(() => ''),
       ])
 
       if (requestId !== turnPreviewRequestRef.current) return null
+      if (!data?.ayahs?.length) return null
 
+      // صفحة نصها محفوظ ورسمها لم يصل بعد تُفتح وتُقرأ، ولا تظهر
+      // رسالة تعذر فوق صفحة معروضة فعلًا.
       const html = rawSvg
-
-      if (!html) return null
 
       const preview = {
         page: safePage,
@@ -5352,7 +5353,7 @@ export default function MushafPage() {
               const hasPreview =
                 pageTurnTarget !== null &&
                 turnPreview?.page === pageTurnTarget &&
-                Boolean(turnPreview?.html)
+                Boolean(turnPreview?.data?.ayahs?.length)
 
               const active =
                 pageTurnPhase === 'committing' &&

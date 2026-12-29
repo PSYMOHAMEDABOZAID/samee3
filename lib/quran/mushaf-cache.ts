@@ -106,8 +106,25 @@ export async function readCachedJson(response: Response): Promise<unknown> {
   return response.json()
 }
 
+/*
+ * إحداثيات مسارات رسم الصفحة تحمل ٦ خانات عشرية لا تراها العين؛ تقريبها
+ * لخانة واحدة داخل d فقط (لا التحويلات) يصغّر الصفحة المحفوظة مضغوطة
+ * من ~١٥٧ إلى ~٥٤ كيلوبايت، فيدخل رسم المصحف كله (~٣٢ ميجابايت) في
+ * مساحة سفاري على الآيفون بجودة قراءة كما هي.
+ */
+export function compactSvgArt(svg: string): string {
+  return svg.replace(/d="([^"]*)"/g, (_m, d: string) =>
+    `d="${d.replace(/-?\d+\.\d+/g, (n) => {
+      const rounded = Math.round(Number(n) * 10) / 10
+      return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1)
+    })}"`)
+}
+
 export async function storeJsonCompressed(cache: Cache, url: string, data: unknown): Promise<void> {
-  const text = JSON.stringify(data)
+  const value = data && typeof data === 'object' && typeof (data as { svg?: unknown }).svg === 'string'
+    ? { ...(data as object), svg: compactSvgArt((data as { svg: string }).svg) }
+    : data
+  const text = JSON.stringify(value)
   if (typeof CompressionStream !== 'undefined') {
     try {
       const stream = new Blob([text]).stream().pipeThrough(new CompressionStream('gzip'))
