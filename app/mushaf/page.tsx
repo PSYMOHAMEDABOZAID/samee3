@@ -2225,7 +2225,7 @@ export default function MushafPage() {
       // ننتقل إلى الشبكة.
     }
 
-    const data = await fetchMushafJson(url) as { success?: boolean; svg?: string }
+    const data = await fetchMushafJson(url, { cache: 'no-store' }) as { success?: boolean; svg?: string }
     if (!data?.success || !data?.svg) throw new Error(`لم يتم العثور على صفحة المصحف ${safePage}`)
     const value = String(data.svg)
     rememberPage(svgMemoryCacheRef.current, key, value)

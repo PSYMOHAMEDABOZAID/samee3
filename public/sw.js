@@ -271,19 +271,10 @@ async function serveQuranPage(request, url) {
     return saved
   }
 
-  const response = await fetch(request)
-
-  const category =
-    pathOf(url) === '/api/mushaf-riwaya-image'
-      ? 'image'
-      : 'json'
-
-  try {
-    const cache = await caches.open(MUSHAF_PAGE_CACHE)
-    await storeIfSafe(cache, request, response, category)
-  } catch { /* Storage restrictions must not break online reading. */ }
-
-  return response
+  // لا يحفظ الـSW نسخة ثانية غير مضغوطة: القارئ ومدير التحميل
+  // يحفظان الصفحة مضغوطة في نفس الكاش، والنسخة المكررة كانت
+  // تستهلك حصة تخزين سفاري وتفشل تحميل المصحف كله.
+  return fetch(request)
 }
 
 // ========================================
