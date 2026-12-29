@@ -154,6 +154,12 @@ export async function compactStoredMushafArt(): Promise<void> {
     try {
       const url = new URL(request.url)
       if (!url.pathname.startsWith('/api/mushaf-svg')) continue
+      // رسم بإصدار قديم (تقريب أتلف الحروف) يُحذف ليُعاد تنزيله سليمًا
+      // صامتًا، ولا يبقى آكلًا مساحة سفاري.
+      const current = url.pathname === '/api/mushaf-svg-hafs'
+        ? url.searchParams.get('v') === '3'
+        : url.searchParams.get('v') === '6'
+      if (!current) { await cache.delete(request); continue }
       const stored = await cache.match(request)
       if (!stored) continue
       const blob = await stored.clone().blob()
