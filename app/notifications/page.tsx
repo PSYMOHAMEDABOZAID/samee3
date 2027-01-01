@@ -49,7 +49,15 @@ export default function NotificationsPage() {
       if (Object.entries(form).some(([key, value]) => ['quran', 'adhkar', 'hadith', 'prayer', 'audio', 'library'].includes(key) && value === true) && !status?.notificationsAllowed) permission = await nativeRequest('permission')
       const value = await nativeRequest('saveSettings', form)
       setStatus(value); setForm(value.settings)
-      setNotice(permission?.notificationsAllowed || value.notificationsAllowed ? 'حُفظت مواعيدك على هذا الهاتف. التذكيرات تعمل دون إبقاء التطبيق مفتوحًا.' : 'حُفظت المواعيد، لكن إشعارات سميع محجوبة. اسمح بها من إعدادات الهاتف لتظهر التذكيرات.')
+      if (form.prayer && form.fullAdhan && value.notificationsAllowed && !value.exactAlarmsAllowed) {
+        // Without the exact-alarm grant Android 14+ delivers the prayer
+        // late and the full adhan cannot start in the background. Ask now,
+        // while the user is here, instead of silently saving a broken adhan.
+        setNotice('حُفظت المواعيد، لكن الأذان الكامل لن يبدأ تلقائيًا حتى تسمح بـ«المنبّهات والتذكيرات» لسميع. فعّلها في الشاشة التالية ثم ارجع.')
+        await nativeRequest('exactPermission').catch(() => undefined)
+      } else {
+        setNotice(permission?.notificationsAllowed || value.notificationsAllowed ? 'حُفظت مواعيدك على هذا الهاتف. التذكيرات تعمل دون إبقاء التطبيق مفتوحًا.' : 'حُفظت المواعيد، لكن إشعارات سميع محجوبة. اسمح بها من إعدادات الهاتف لتظهر التذكيرات.')
+      }
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'لم تكتمل عملية الحفظ.') }
     finally { setBusy(false) }
   }
@@ -90,6 +98,7 @@ export default function NotificationsPage() {
       </section>
       <section className={panel}>{title('prayer', 'تنبيهات الأذان ومواقيت الصلاة', 'أذان كامل بالصوت الذي تختاره عند دخول وقت الصلاة، بحسب موقعك وطريقة الحساب.', <Volume2 size={21} />)}
         {form.prayer && <div className="grid gap-4">
+          {status && !status.exactAlarmsAllowed && <div role="alert" className="rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm leading-7 text-amber-900"><strong>خطوة لازمة لعمل الأذان:</strong> اسمح لسميع بـ«المنبّهات والتذكيرات» حتى يبدأ الأذان الكامل تلقائيًا في وقته. بدونها قد يتأخر التنبيه ولن يبدأ الأذان في الخلفية.<button type="button" onClick={() => void command('exactPermission')} className="mt-2 block rounded-xl bg-[#194f43] px-4 py-3 text-xs font-bold text-white">السماح بالمنبّهات والتذكيرات الآن</button></div>}
           <div className="rounded-2xl border border-[#ddd1b9] bg-[#faf8f3] p-4">
             <label className="flex min-h-10 items-center gap-3 text-sm font-bold text-[#194f43]"><input type="checkbox" checked={form.fullAdhan} onChange={(event) => change('fullAdhan', event.target.checked)} />تشغيل الأذان كاملًا بالصوت المختار</label>
             {form.fullAdhan && <div className="mt-4 grid gap-4">

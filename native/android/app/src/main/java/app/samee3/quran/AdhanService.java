@@ -49,10 +49,13 @@ public final class AdhanService extends Service {
         releasePlayer(); started = false; int token = ++generation;
         String prayer = intent.getStringExtra("prayer"); if (prayer == null) prayer = "Dhuhr";
         String id = PREVIEW.equals(intent.getAction()) ? intent.getStringExtra("voice") : AdhanFiles.selected(this, prayer);
-        if (!AdhanFiles.validId(this, id)) { stopSelf(); return START_NOT_STICKY; }
-        try { voiceName = AdhanFiles.voice(this, id).getString("name"); } catch (Exception ignored) {}
+        voiceName = "الأذان";
         label = PREVIEW.equals(intent.getAction()) ? "معاينة صوت الأذان" : "حان وقت الصلاة";
+        // startForegroundService contract: go foreground immediately, before
+        // any validation that could stopSelf() and crash on Android 12+.
         startForeground(780, notification("جارٍ تجهيز " + voiceName)); foreground = true;
+        if (!AdhanFiles.validId(this, id)) { finishPlayback(); return START_NOT_STICKY; }
+        try { voiceName = AdhanFiles.voice(this, id).getString("name"); } catch (Exception ignored) {}
         session.setMetadata(new MediaMetadata.Builder().putString(MediaMetadata.METADATA_KEY_TITLE, label).putString(MediaMetadata.METADATA_KEY_ARTIST, voiceName).build());
         session.setPlaybackState(new PlaybackState.Builder().setActions(PlaybackState.ACTION_STOP | PlaybackState.ACTION_PAUSE).setState(PlaybackState.STATE_BUFFERING, 0, 0).build());
         preparingWake = getSystemService(PowerManager.class).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "samee3:adhan-prepare");
@@ -70,7 +73,7 @@ public final class AdhanService extends Service {
         try {
             AudioAttributes attributes = new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build();
             focus = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT).setAudioAttributes(attributes)
-                    .setOnAudioFocusChangeListener(change -> { if (change < 0) finishPlayback(); }).build();
+                    .setOnAudioFocusChangeListener(change -> { if (change == AudioManager.AUDIOFOCUS_LOSS) finishPlayback(); }).build(); // transient loss (a notification ding) must not kill the adhan
             if (getSystemService(AudioManager.class).requestAudioFocus(focus) != AudioManager.AUDIOFOCUS_REQUEST_GRANTED) { finishPlayback(); return; }
             player = new MediaPlayer(); player.setAudioAttributes(attributes); player.setWakeMode(this, PowerManager.PARTIAL_WAKE_LOCK);
             float volume = ReminderSettings.read(this).optInt("adhanVolume", 70) / 100f; player.setVolume(volume, volume);

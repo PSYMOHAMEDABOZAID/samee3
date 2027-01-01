@@ -22,8 +22,13 @@ public final class ReminderReceiver extends BroadcastReceiver {
         if (due != expected) return; // An alarm from a previous preference/location must not fire.
         if (ReminderScheduler.allowed(context) && ReminderScheduler.enabled(ReminderSettings.read(context), key)
                 && now >= due && now - due < (prayer ? 5 : 30) * 60_000L) {
-            boolean fullAdhan = prayer && ReminderSettings.read(context).optBoolean("fullAdhan", true)
-                    && intent.getBooleanExtra("exact", false) && ReminderScheduler.exactAllowed(context);
+            // Try the full adhan even when the alarm was inexact (exact-alarm
+            // grant missing): Android allows the foreground start when an
+            // exemption applies (recently visible, battery-whitelisted, exact
+            // alarm), and AdhanService.start reports refusal instead of
+            // crashing, so we can fall back to an audible notification.
+            // Silently skipping the adhan was the reported failure.
+            boolean fullAdhan = prayer && ReminderSettings.read(context).optBoolean("fullAdhan", true);
             show(context, key, false, fullAdhan);
             if (fullAdhan && !AdhanService.start(context, key)) show(context, key, false, false);
         }

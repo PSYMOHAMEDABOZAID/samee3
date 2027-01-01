@@ -4,16 +4,6 @@ import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { appAudio } from '@/lib/app-audio'
 import { currentOfflineCache, offlineRscKey, QUERY_INDEPENDENT_ROUTES } from '@/lib/offline-navigation'
-import {
-  pageDataUrl,
-  pageSvgUrl,
-  readingMapUrl,
-  MUSHAF_PAGE_CACHE,
-} from '@/lib/quran/mushaf-cache'
-import {
-  inspectMushafDownloads,
-  announceMushafDownloadsChanged,
-} from '@/lib/quran/mushaf-downloads'
 import { loadAdhkarCatalog } from '@/lib/adhkar-catalog'
 import {
   HADITH_BOOKS,
@@ -23,10 +13,11 @@ import {
 } from '@/lib/hadith-catalog'
 
 /**
- * Prepares non-private reading sections and Hafs pages while the user is online.
+ * Prepares non-private reading sections while the user is online.
  * Keeps the existing PWA caches, audio downloads, other riwayat and user data.
- * Web browsers can suspend downloads when the app is closed, so incomplete work
- * resumes on a later visit. No background audio or videos are downloaded.
+ * Mushaf pages are NEVER downloaded automatically (cancelled by the owner
+ * after blank/distorted pages); the download notice offers explicit,
+ * original-size downloads instead. No background audio or videos either.
  */
 
 const PUBLIC_PAGES = [
@@ -35,10 +26,6 @@ const PUBLIC_PAGES = [
   '/offline', '/offline/manage', '/offline/test', '/notifications',
   '/notifications/hadith',
 ] as const
-const PAGE_COUNT = 604
-const LOCK_KEY = 'samee3:auto-hafs-lock-v1'
-const LOCK_MAX_AGE_MS = 90_000
-const MIN_FREE_BYTES = 20 * 1024 * 1024
 
 const isPublic = (path: string): boolean =>
   PUBLIC_PAGES.some((route) => route === path) ||
@@ -147,138 +134,12 @@ async function warmOfflineText(signal: AbortSignal): Promise<void> {
   }
 }
 
-function readLastPage(): number {
-  try {
-    const saved: unknown = JSON.parse(localStorage.getItem('samee3_persistent_reading_v2') || 'null')
-    if (saved && typeof saved === 'object' && 'lastReadPage' in saved) {
-      const value = Number(saved.lastReadPage)
-      if (Number.isInteger(value) && value >= 1 && value <= PAGE_COUNT) return value
-    }
-  } catch { /* Start from Al-Fatiha when no reading progress exists. */ }
-  return 1
-}
-
-async function hasSpace(): Promise<boolean> {
-  try {
-    const estimate = await navigator.storage?.estimate?.()
-    if (!estimate?.quota || estimate.usage === undefined) return true
-    return estimate.quota - estimate.usage >= MIN_FREE_BYTES
-  } catch { return true }
-}
-
-async function readHafsAsset(
-  cache: Cache, url: string, category: 'page' | 'svg' | 'index', signal: AbortSignal,
-): Promise<boolean> {
-  if (signal.aborted || !navigator.onLine) return false
-  if (await cache.match(url)) return true
-  const controller = new AbortController()
-  const abort = () => controller.abort()
-  signal.addEventListener('abort', abort, { once: true })
-  const timer = window.setTimeout(abort, 18_000)
-  try {
-    const response = await fetch(url, {
-      credentials: 'omit', cache: 'no-cache', signal: controller.signal,
-      headers: { Accept: 'application/json' },
-    })
-    if (!response.ok || response.type === 'opaque') return false
-    if (!(response.headers.get('Content-Type') || '').toLowerCase().includes('json')) return false
-    const body: unknown = await response.clone().json()
-    if (!body || typeof body !== 'object') return false
-    const data = body as Record<string, unknown>
-    const nested = data.data && typeof data.data === 'object'
-      ? data.data as Record<string, unknown> : null
-    const valid = category === 'page'
-      ? (Array.isArray(data.ayahs) && data.ayahs.length > 0) ||
-        (Array.isArray(nested?.ayahs) && nested.ayahs.length > 0)
-      : category === 'svg'
-        ? data.success === true && typeof data.svg === 'string' && data.svg.length > 80
-        : true
-    if (!valid) {
-      // An older SW may already have stored an invalid endpoint response.
-      await cache.delete(url)
-      return false
-    }
-    try { await cache.put(url, response) } catch { return false }
-    return true
-  } catch { return false }
-  finally {
-    window.clearTimeout(timer)
-    signal.removeEventListener('abort', abort)
-  }
-}
-
-function acquireLock(token: string): boolean {
-  try {
-    const raw = localStorage.getItem(LOCK_KEY)
-    if (raw) {
-      const previous = JSON.parse(raw) as { token?: string; at?: number }
-      if (previous?.token !== token && Date.now() - Number(previous?.at || 0) < LOCK_MAX_AGE_MS) {
-        return false
-      }
-    }
-    localStorage.setItem(LOCK_KEY, JSON.stringify({ token, at: Date.now() }))
-    return JSON.parse(localStorage.getItem(LOCK_KEY) || '{}').token === token
-  } catch { return true }
-}
-function refreshLock(token: string): void {
-  try {
-    const value = JSON.parse(localStorage.getItem(LOCK_KEY) || '{}') as { token?: string }
-    if (value.token === token) localStorage.setItem(LOCK_KEY, JSON.stringify({ token, at: Date.now() }))
-  } catch { /* Storage may be blocked. */ }
-}
-function releaseLock(token: string): void {
-  try {
-    const value = JSON.parse(localStorage.getItem(LOCK_KEY) || '{}') as { token?: string }
-    if (value.token === token) localStorage.removeItem(LOCK_KEY)
-  } catch { /* Another tab can resume after the lease expires. */ }
-}
-
-async function warmHafs(signal: AbortSignal): Promise<void> {
-  const token = `${Date.now()}-${Math.random().toString(36).slice(2)}`
-  if (!acquireLock(token)) return
-  try {
-    if (!(await hasSpace())) return
-    try { void navigator.storage?.persist?.().catch(() => false) } catch {}
-    const cache = await caches.open(MUSHAF_PAGE_CACHE)
-    // The reading map is required by verse navigation and search.
-    await readHafsAsset(cache, readingMapUrl('hafs'), 'index', signal)
-    const summary = await inspectMushafDownloads()
-    if (!summary.supported || signal.aborted) return
-    const start = readLastPage()
-    const queue = [start, ...Array.from({ length: PAGE_COUNT }, (_, i) => i + 1)]
-      .filter((page, index, arr) => arr.indexOf(page) === index)
-      .filter((page) => !summary.completed.hafs.has(page))
-
-    let next = 0
-    let failures = 0
-    let processed = 0
-    const work = async () => {
-      while (next < queue.length && failures < 10 && !signal.aborted && navigator.onLine) {
-        const playback = appAudio.getSnapshot()
-        if (playback.playing || playback.loading) { await delay(1500, signal); continue }
-        const page = queue[next++]
-        if (++processed % 15 === 0 && !(await hasSpace())) break
-        refreshLock(token)
-        const dataOk = await readHafsAsset(cache, pageDataUrl('hafs', page), 'page', signal)
-        if (!dataOk) { failures++; await delay(700, signal); continue }
-        const svgOk = await readHafsAsset(cache, pageSvgUrl('hafs', page), 'svg', signal)
-        if (!svgOk) { failures++; await delay(700, signal); continue }
-        failures = 0
-        if (processed % 15 === 0) announceMushafDownloadsChanged()
-      }
-    }
-    const ios = /iPad|iPhone|iPod/.test(navigator.userAgent)
-    await Promise.all(Array.from({ length: ios ? 2 : 3 }, () => work()))
-    announceMushafDownloadsChanged()
-  } finally { releaseLock(token) }
-}
-
 export default function OfflineBootstrap() {
   const router = useRouter()
   const [navigationMessage, setNavigationMessage] = useState('')
   useEffect(() => {
     if (!('caches' in window) || !('serviceWorker' in navigator) || !window.isSecureContext) return
-    // TVs / old WebViews: heavy precaching (604 pages + catalogues) can OOM
+    // TVs / old WebViews: heavy precaching can OOM
     // the renderer into a white screen. Reading still works online and
     // explicit downloads are untouched.
     const chromeMajor = Number((navigator.userAgent.match(/Chrome\/(\d+)/) || [])[1] || 999)
@@ -299,11 +160,8 @@ export default function OfflineBootstrap() {
         // This component never unregisters it or clears any caches.
         await delay(1800, signal)
         if (signal.aborted || !navigator.onLine) return
-        // Independent tasks: prepare the app pages, Quran and local reading
-        // catalogues together, so no section is blocked by the 604-page job.
         await Promise.allSettled([
           warmPublicSections(signal),
-          warmHafs(signal),
           warmOfflineText(signal),
         ])
       } catch (error) {

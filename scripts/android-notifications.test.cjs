@@ -96,3 +96,42 @@ test('website build identity remains the same in compiler workers and at product
   assert.equal(config({}, buildId)('phase-production-server').env.NEXT_PUBLIC_SAMEE3_BUILD_ID, buildId)
   assert.notEqual(config({})('phase-production-build').env.NEXT_PUBLIC_SAMEE3_BUILD_ID, buildId)
 })
+
+function workerWithSavedShell(fetch) {
+  const events = {}, stores = new Map()
+  const cacheFor = (name) => {
+    if (!stores.has(name)) stores.set(name, new Map())
+    const store = stores.get(name)
+    return {
+      match: async (key) => { const v = store.get(typeof key === 'string' ? key : key.url); return v ? v.clone() : undefined },
+      put: async (key, response) => { store.set(typeof key === 'string' ? key : key.url, response) },
+      keys: async () => [...store.keys()].map((url) => new Request(url)),
+      delete: async (key) => store.delete(typeof key === 'string' ? key : key.url),
+    }
+  }
+  const context = { URL, Request, Response, Headers, Blob, console, setTimeout, clearTimeout, fetch,
+    self: { location: { origin: 'https://samee3.test' }, addEventListener: (key, fn) => events[key] = fn, clients: { claim: async () => {} } },
+    caches: { open: async (name) => cacheFor(name), keys: async () => [...stores.keys()], delete: async (name) => stores.delete(name) } }
+  vm.createContext(context); vm.runInContext(fs.readFileSync('public/sw.js', 'utf8'), context)
+  return { context, events, stores, shellCache: vm.runInContext('SHELL_CACHE', context), assetCache: vm.runInContext('ASSET_CACHE', context) }
+}
+
+test('saved shell renders immediately while the network hangs (dead-router launch)', async () => {
+  const hanging = () => new Promise(() => {})
+  const { context, stores, shellCache } = workerWithSavedShell(hanging)
+  stores.set(shellCache, new Map([['https://samee3.test/', new Response('<html>saved-home</html>', { headers: { 'Content-Type': 'text/html' } })]]))
+  const started = Date.now()
+  const response = await context.shellPage(new Request('https://samee3.test/?source=pwa-samee3'), new URL('https://samee3.test/?source=pwa-samee3'), { waitUntil() {} })
+  assert.ok(Date.now() - started < 1000, 'navigation must not wait for the network')
+  assert.match(await response.text(), /saved-home/)
+})
+
+test('saved static asset wins over a hanging network after a short grace', async () => {
+  const hanging = () => new Promise(() => {})
+  const { context, stores, assetCache } = workerWithSavedShell(hanging)
+  stores.set(assetCache, new Map([['https://samee3.test/icon-192.png', new Response('saved-icon')]]))
+  const started = Date.now()
+  const response = await context.staticAsset(new Request('https://samee3.test/icon-192.png'), { waitUntil() {} })
+  assert.ok(Date.now() - started < 3000)
+  assert.equal(await response.text(), 'saved-icon')
+})

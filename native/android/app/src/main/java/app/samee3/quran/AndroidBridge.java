@@ -74,7 +74,7 @@ final class AndroidBridge {
             case "exactPermission":
                 if (Build.VERSION.SDK_INT >= 31 && !ReminderScheduler.exactAllowed(host)) {
                     new AlertDialog.Builder(host).setTitle("دقة تنبيهات الصلاة")
-                            .setMessage("اسمح لسميع بجدولة التنبيهات الدقيقة من صفحة المنبّهات والتذكيرات. بدون الإذن قد يؤخّر أندرويد تنبيه الصلاة.")
+                            .setMessage("اسمح لسميع بـ«المنبّهات والتذكيرات» حتى يبدأ الأذان الكامل تلقائيًا في وقت الصلاة. بدون الإذن قد يؤخّر أندرويد التنبيه ولن يبدأ الأذان في الخلفية.")
                             .setPositiveButton("فتح الإعدادات", (d, w) -> open(new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:" + host.getPackageName()))))
                             .setNegativeButton("لاحقًا", null).show();
                 }
