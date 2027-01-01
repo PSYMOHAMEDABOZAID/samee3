@@ -53,7 +53,7 @@ public final class ReminderSettings {
             String city = input.optString("city", "الموقع المختار").trim();
             out.put("city", city.substring(0, Math.min(100, city.length())));
             int method = input.optInt("method", 8);
-            out.put("method", Arrays.asList(1, 2, 3, 4, 5, 8, 9, 10, 11, 12, 13, 15, 18, 19, 20, 21, 22, 23).contains(method) ? method : 8);
+            out.put("method", Arrays.asList(1, 2, 3, 4, 5, 8, 9, 10, 11, 12, 13, 14, 15, 16, 18, 19, 20, 21, 22, 23).contains(method) ? method : 8);
             out.put("school", input.optInt("school", 0) == 1 ? 1 : 0);
             JSONArray selected = input.optJSONArray("prayers"), prayers = new JSONArray();
             for (String id : PRAYERS) {

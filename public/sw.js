@@ -1,6 +1,6 @@
 // SAMEE3_AUDIO_LIBRARY_STABLE_V1: update service-worker code; never delete audio caches.
 try { importScripts('/sw-build.js') } catch (_) { /* offline first installation */ }
-const SW_VERSION = 'samee3-sw-v24-' + (self.SAMEE3_BUILD_ID || 'fallback')
+const SW_VERSION = 'samee3-sw-v25-' + (self.SAMEE3_BUILD_ID || 'fallback')
 
 const SHELL_CACHE = `${SW_VERSION}-shell`
 const NAV_CACHE = `${SW_VERSION}-navigation`
@@ -681,41 +681,98 @@ async function cachedNotificationContent(url) {
   } catch (_) { return undefined }
 }
 
-async function shellPage(request, url) {
-  const key = samePathKey(url)
+// A dead router / no-data connection can leave fetch() pending for tens of
+// seconds on iPhone. Anything already saved must render immediately and
+// refresh in the background; the network never gates first paint again.
+function withTimeout(promise, ms) {
+  return Promise.race([
+    promise,
+    new Promise((_, reject) =>
+      setTimeout(() => reject(new Error('samee3-timeout')), ms),
+    ),
+  ])
+}
 
-  const fallback = async () => {
-    const saved = await getFromCaches(
-      [NAV_CACHE, SHELL_CACHE],
-      key,
+const revalidatedAt = new Map()
+
+async function cacheShellAssets(html) {
+  const paths = Array.from(
+    new Set(
+      (html.match(/\/_next\/static\/[^"'<>\s]+/g) || []).map((path) =>
+        path.replace(/&amp;/g, '&'),
+      ),
+    ),
+  ).slice(0, 120)
+  let missing = 0
+  for (let i = 0; i < paths.length; i += 6) {
+    await Promise.all(
+      paths.slice(i, i + 6).map(async (path) => {
+        if (await getFromCaches([ASSET_CACHE, SHELL_CACHE], path)) return
+        try {
+          const response = await fetch(path, {
+            credentials: 'omit',
+            cache: 'reload',
+          })
+          if (!response.ok) { missing++; return }
+          const cache = await caches.open(ASSET_CACHE)
+          await storeIfSafe(cache, path, response, 'asset')
+        } catch { missing++ }
+      }),
     )
-
-    // Exact tapped reminder content wins offline over a generic shell.
-    return (await cachedNotificationContent(url)) || saved || offlineDocument()
   }
+  return missing === 0
+}
 
+async function revalidateShell(key) {
+  const now = Date.now()
+  if (now - (revalidatedAt.get(key) || 0) < 20000) return
+  revalidatedAt.set(key, now)
   try {
     // Bypass the HTTP cache: heuristically-cached old HTML referencing
     // deleted chunks is a white screen on old TVs.
-    const response = await fetch(request, { cache: 'reload' })
-    if (response.redirected) return Response.redirect(response.url, 302)
+    const response = await fetch(key, {
+      credentials: 'omit',
+      cache: 'reload',
+      headers: { Accept: 'text/html' },
+    })
+    if (!response.ok || response.redirected) return
+    if (pathOf(new URL(response.url)) !== pathOf(new URL(key))) return
+    // Store the new HTML only once every chunk it references is saved,
+    // so an offline launch can never pair fresh HTML with missing code.
+    const html = await response.clone().text()
+    if (!(await cacheShellAssets(html))) return
+    const cache = await caches.open(NAV_CACHE)
+    await storeIfSafe(cache, key, response, 'html')
+  } catch { /* Saved shell keeps working; retry on a later launch. */ }
+}
 
+async function shellPage(request, url, event) {
+  const key = samePathKey(url)
+  const saved = await getFromCaches([NAV_CACHE, SHELL_CACHE], key)
+  // Exact tapped reminder content wins over a generic shell.
+  const reminder = await cachedNotificationContent(url)
+  if (saved || reminder) {
+    const refresh = revalidateShell(key)
+    if (event && event.waitUntil) event.waitUntil(refresh)
+    return reminder || saved
+  }
+  try {
+    const response = await withTimeout(
+      fetch(request, { cache: 'reload' }),
+      8000,
+    )
+    if (response.redirected) return Response.redirect(response.url, 302)
     if (response.ok) {
       try {
         const cache = await caches.open(NAV_CACHE)
         await storeIfSafe(cache, key, response, 'html')
       } catch { /* Online navigation remains available without storage. */ }
-
       return response
     }
-
-    if (response.status >= 500) {
-      return fallback()
-    }
-
+    if (response.status >= 500) return offlineDocument()
     return response
   } catch {
-    return fallback()
+    return offlineDocument()
   }
 }
 
@@ -734,35 +791,41 @@ const QUERY_INDEPENDENT_ROUTES = new Set([
   '/offline', '/offline/manage', '/offline/test', '/notifications',
 ])
 
-async function publicRsc(request) {
-  try {
-    const response = await fetch(request)
+async function savedRsc(request) {
+  let saved = await getFromCaches([RSC_CACHE], request)
+  if (!saved) {
+    const cache = await caches.open(RSC_CACHE), url = new URL(request.url)
+    saved = await cache.match(offlineRscKey(url.href), { ignoreVary: true })
+    if (!saved && QUERY_INDEPENDENT_ROUTES.has(url.pathname)) saved = await cache.match(offlineRscKey(url.pathname), { ignoreVary: true })
+  }
+  return saved
+}
+
+async function publicRsc(request, event) {
+  const saved = await savedRsc(request).catch(() => null)
+  const refresh = (async () => {
+    const response = await withTimeout(fetch(request), 8000)
     try {
       const cache = await caches.open(RSC_CACHE)
       await storeIfSafe(cache, request, response, 'rsc')
     } catch { /* Storage is optional. */ }
-
     return response
+  })()
+  if (saved) {
+    // In-app navigation must not hang on a dead connection either.
+    if (event && event.waitUntil) event.waitUntil(refresh.catch(() => {}))
+    else refresh.catch(() => {})
+    return saved
+  }
+  try {
+    return await refresh
   } catch {
-    let saved = await getFromCaches([RSC_CACHE], request)
-    if (!saved) {
-      const cache = await caches.open(RSC_CACHE), url = new URL(request.url)
-      saved = await cache.match(offlineRscKey(url.href), { ignoreVary: true })
-      if (!saved && QUERY_INDEPENDENT_ROUTES.has(url.pathname)) saved = await cache.match(offlineRscKey(url.pathname), { ignoreVary: true })
-    }
-
-    return (
-      saved ||
-      new Response(
-        'Offline RSC data unavailable',
-        {
-          status: 503,
-          headers: {
-            'Content-Type':
-              'text/plain; charset=utf-8',
-          },
-        },
-      )
+    return new Response(
+      'Offline RSC data unavailable',
+      {
+        status: 503,
+        headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+      },
     )
   }
 }
@@ -771,21 +834,36 @@ async function publicRsc(request) {
 // Static assets
 // ========================================
 
-async function staticAsset(request) {
+async function staticAsset(request, event) {
   const url = new URL(request.url)
   // Hashed Next chunks are immutable. Public icons, CSS and data can change at the same URL.
   const immutable = url.pathname.startsWith('/_next/static/')
   const cached = await getFromCaches([ASSET_CACHE, SHELL_CACHE], request)
   if (immutable && cached) return cached
-  try {
+  const refresh = (async () => {
     const response = await fetch(request, immutable ? undefined : { cache: 'no-cache' })
     if (response.ok) {
       try { const cache = await caches.open(ASSET_CACHE); await storeIfSafe(cache, request, response, 'asset') } catch {}
-      return response
     }
-    if (response.status >= 500 && cached) return cached
     return response
-  } catch (error) { if (cached) return cached; throw error }
+  })()
+  if (!cached) {
+    try {
+      const response = await refresh
+      if (response.status >= 500) return response
+      return response
+    } catch (error) { throw error }
+  }
+  // Saved copy wins if the network hangs; a fast network still updates
+  // icons/fonts immediately, and the refresh finishes in the background.
+  try {
+    const response = await withTimeout(refresh, 1500)
+    return response.status >= 500 ? cached : response
+  } catch {
+    if (event && event.waitUntil) event.waitUntil(refresh.catch(() => {}))
+    else refresh.catch(() => {})
+    return cached
+  }
 }
 
 function isStaticAsset(url) {
@@ -1164,11 +1242,12 @@ self.addEventListener(
           shellPage(
             request,
             url,
+            event,
           ),
         )
       } else {
         event.respondWith(
-          fetch(request).catch(async () =>
+          withTimeout(fetch(request), 6000).catch(async () =>
             (await cachedNotificationContent(url)) || offlineDocument(),
           ),
         )
@@ -1195,7 +1274,7 @@ self.addEventListener(
     ) {
       if (isPublicPath(url)) {
         event.respondWith(
-          publicRsc(request),
+          publicRsc(request, event),
         )
       }
 
@@ -1204,7 +1283,7 @@ self.addEventListener(
 
     if (isStaticAsset(url)) {
       event.respondWith(
-        staticAsset(request),
+        staticAsset(request, event),
       )
     }
   },

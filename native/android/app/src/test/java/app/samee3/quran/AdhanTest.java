@@ -79,13 +79,22 @@ public class AdhanTest {
         assertFalse(ReminderSettings.prefs(context).contains("next:Fajr"));
     }
 
-    @Test public void anInexactFallbackPostsNotificationWithoutAnIllegalBackgroundMediaStart() throws Exception {
+    @Test public void anInexactAlarmStillAttemptsTheFullAdhan() throws Exception {
         org.robolectric.Shadows.shadowOf(context.getSystemService(NotificationManager.class)).setNotificationsEnabled(true);
         ReminderSettings.save(context, new JSONObject().put("prayer", true).put("fullAdhan", true));
         long now = System.currentTimeMillis(); ReminderSettings.prefs(context).edit().putLong("next:Fajr", now).commit();
         new ReminderReceiver().onReceive(context, new Intent(context, ReminderReceiver.class).setAction(ReminderScheduler.ACTION)
                 .putExtra("key", "Fajr").putExtra("at", now).putExtra("exact", false));
-        assertNull(org.robolectric.Shadows.shadowOf(RuntimeEnvironment.getApplication()).getNextStartedService());
+        // The adhan start is attempted even without the exact-alarm grant;
+        // on a real Android 12+ device a refused background start is caught
+        // and replaced by the audible notification instead of silence.
+        Intent started = org.robolectric.Shadows.shadowOf(RuntimeEnvironment.getApplication()).getNextStartedService();
+        assertNotNull(started); assertEquals(AdhanService.class.getName(), started.getComponent().getClassName());
         assertEquals(1, org.robolectric.Shadows.shadowOf(context.getSystemService(NotificationManager.class)).size());
+    }
+
+    @Test public void dubaiAndRussiaCalculationMethodsAreNotResetToGulf() throws Exception {
+        assertEquals(16, ReminderSettings.normalize(new JSONObject().put("method", 16)).getInt("method"));
+        assertEquals(14, ReminderSettings.normalize(new JSONObject().put("method", 14)).getInt("method"));
     }
 }
