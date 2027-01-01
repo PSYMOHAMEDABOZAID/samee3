@@ -40,6 +40,18 @@ export default function ServiceWorkerRegistration() {
     window.location.replace(url.href)
   }
 
+  const applyWaiting = useCallback((reg: ServiceWorkerRegistration) => {
+    const waiting = reg.waiting
+    if (!waiting || pendingReloadRef.current) return false
+    const audioPlaying = Array.from(document.querySelectorAll('audio')).some((a) => !a.paused && !a.ended)
+    if (audioPlaying) { setTarget((old) => old || 'waiting'); return false }
+    pendingReloadRef.current = true
+    waiting.postMessage({ type: 'SKIP_WAITING' })
+    window.setTimeout(reload, 2000)
+    return true
+  }, [])
+
+
   const check = useCallback(async (manual = false) => {
     if (checkingRef.current || navigator.onLine === false ||
       (!manual && Date.now() - lastCheckRef.current < MIN_CHECK_GAP_MS)) {
@@ -73,23 +85,27 @@ export default function ServiceWorkerRegistration() {
         return
       }
       setTarget(newest)
-      void registrationRef.current?.update().catch(() => {})
       if (manual) reportUpdate('إصدار جديد متاح لمصحف سميع.')
       // النسخ القديمة تحدّث نفسها: يُطبق التحديث تلقائيًا ما لم تكن
       // تلاوة تعمل الآن، فعندها يبقى الزر للمستخدم حتى ينتهي.
+      // Never mark the build consumed before the waiting worker is really
+      // applied: the old flow remembered it, reloaded, and then refused to
+      // ever activate the installed worker, leaving the old one in control.
+      const reg = registrationRef.current
+      if (reg) {
+        await reg.update().catch(() => {})
+        for (let attempt = 0; attempt < 16 && !reg.waiting; attempt++) {
+          await new Promise((resolve) => window.setTimeout(resolve, 500))
+        }
+        if (reg.waiting) {
+          if (applyWaiting(reg)) rememberBuild(newest)
+          return
+        }
+      }
       const audioPlaying = Array.from(document.querySelectorAll('audio')).some((a) => !a.paused && !a.ended)
       if (!audioPlaying) {
         rememberBuild(newest)
-        window.setTimeout(() => {
-          const waiting = registrationRef.current?.waiting
-          if (waiting) {
-            pendingReloadRef.current = true
-            waiting.postMessage({ type: 'SKIP_WAITING' })
-            window.setTimeout(reload, 2000)
-          } else {
-            reload()
-          }
-        }, 1500)
+        window.setTimeout(reload, 1500)
       }
     } catch {
       if (manual) reportUpdate('تعذّر فحص التحديث الآن؛ حاول لاحقًا.')
@@ -97,7 +113,7 @@ export default function ServiceWorkerRegistration() {
       window.clearTimeout(timeout)
       checkingRef.current = false
     }
-  }, [])
+  }, [applyWaiting])
 
   useEffect(() => {
     if (!window.isSecureContext || !('serviceWorker' in navigator)) return
@@ -114,6 +130,19 @@ export default function ServiceWorkerRegistration() {
       .then(reg => {
         if (closed) return
         registrationRef.current = reg
+        // A worker installed by an earlier visit may still be waiting while
+        // the old one controls the page (and its offline behaviour). Apply
+        // it now instead of waiting for a build-number change.
+        if (reg.waiting && navigator.serviceWorker.controller) {
+          if (applyWaiting(reg)) return
+        }
+        reg.addEventListener('updatefound', () => {
+          const installing = reg.installing
+          if (!installing) return
+          installing.addEventListener('statechange', () => {
+            if (installing.state === 'installed' && navigator.serviceWorker.controller) applyWaiting(reg)
+          })
+        })
         if (!startedRef.current) {
           startedRef.current = true
           void check()
@@ -139,7 +168,7 @@ export default function ServiceWorkerRegistration() {
       window.removeEventListener('online', onVisible)
       window.removeEventListener('samee3:check-update', onManual)
     }
-  }, [check])
+  }, [check, applyWaiting])
 
   const dismiss = () => {
     if (target) rememberBuild(target)
